@@ -1,3 +1,16 @@
 node_modules/
 dist/
 .env
+
+.angular/
+
+.log
+npm-debug.log*
+
+# İşletim sistemi dosyaları, proje başka bilgisayarda açılırsa
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Crawler / elle indirilen belgeler -> şimdilik git'e girmeyecek
+data/raw/
