@@ -3,7 +3,7 @@ import { config } from "../config.js";
 
 const EXPECTED_DIM = 1024; // qwen3-embedding:0.6b vektör boyutu
 
-// ---------------- Sohbet testi ----------------
+//Sohbet testi
 console.log("--- Sohbet ---");
 
 const chat = new ChatOllama({
@@ -24,7 +24,7 @@ console.log(`Süre: ${chatMs.toFixed(0)} ms`);
 console.log("Token kullanımı:", reply.usage_metadata);
 console.log("Yanıt bilgileri:", reply.response_metadata);
 
-// ---------------- Embedding testi ----------------
+//Embedding testi
 console.log("\n--- Embedding ---");
 
 const embeddings = new OllamaEmbeddings({
@@ -48,7 +48,7 @@ const docVectors = await embeddings.embedDocuments([
 console.log("embedDocuments vektör sayısı:", docVectors.length);
 console.log("Her vektörün uzunluğu:", docVectors.map((v) => v.length));
 
-// ---------------- Otomatik kontrol ----------------
+//Otomatik boyut kontrolü
 const allOk =
     queryVector.length === EXPECTED_DIM &&
     docVectors.length === 2 &&
