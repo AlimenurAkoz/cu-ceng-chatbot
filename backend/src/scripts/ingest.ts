@@ -30,7 +30,7 @@ try {
         const charCount = pages.reduce((sum, p) => sum + p.pageContent.length, 0);
 
         if (charCount < 200) {
-            console.warn(`⚠️  ${file}: metin çıkmadı, atlandı`);
+            console.warn(`${file}: metin çıkmadı, atlandı`);
             continue;
         }
 
@@ -40,7 +40,7 @@ try {
 
         totalChunks += chunks.length;
         const sec = ((performance.now() - start) / 1000).toFixed(1);
-        console.log(`✅ ${file}: ${pages.length} bölüm, ${chunks.length} parça, ${sec} sn`);
+        console.log(`${file}: ${pages.length} bölüm, ${chunks.length} parça, ${sec} sn`);
     }
 } finally {
     await store.end();

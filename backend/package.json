@@ -6,6 +6,7 @@
   "scripts": {
     "hello": "tsx --env-file=.env src/scripts/hello-ollama.ts",
     "ingest": "tsx --env-file=.env src/scripts/ingest.ts",
+    "ask": "tsx --env-file=.env src/scripts/ask.ts",
     "typecheck": "tsc --noEmit"
 },
   "keywords": [],
