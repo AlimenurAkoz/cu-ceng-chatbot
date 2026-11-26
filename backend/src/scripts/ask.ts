@@ -1,7 +1,7 @@
 import { chatModel, embeddings } from "../rag/models.js";
 import { getVectorStore } from "../rag/vectorStore.js";
 
-const TOP_K = 5;
+const TOP_K = 4;
 const QUERY_INSTRUCTION = "Given a university student's question, retrieve relevant passages from official university and department documents that answer the question";
 const SYSTEM_PROMPT = `Sen bilgisayar mühendisliği bölümünün öğrenci asistanısın.
 Kurallar:

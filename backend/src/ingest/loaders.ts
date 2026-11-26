@@ -17,16 +17,16 @@ export async function loadPdf(filePath: string): Promise<Document[]> {
     const parser = new PDFParse({ data });
     try {
         const result = await parser.getText();
-        const source = basename(filePath);
-        return result.pages
-            .map(
-                 (p) =>
-                    new Document({
-                        pageContent: cleanText(p.text),
-                        metadata: { source, page: p.num },
-                    }),
-            )
-            .filter((d) => d.pageContent.length > 0);
+
+        const fullText = cleanText(result.pages.map((p) => p.text).join("\n"));
+        if (!fullText) return [];
+
+        return [
+            new Document({
+                pageContent: fullText,
+                metadata: { source: basename(filePath) },
+            }),
+        ];
     } finally {
         await parser.destroy();
     }

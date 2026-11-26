@@ -23,24 +23,24 @@ try {
     for (const file of files) {
         const start = performance.now();
         const path = join(RAW_DIR, file);
-        const pages =
+        const docs =
             extname(file).toLowerCase() === ".pdf"
                 ? await loadPdf(path)
                 : await loadText(path);
-        const charCount = pages.reduce((sum, p) => sum + p.pageContent.length, 0);
+        const charCount = docs.reduce((sum, d) => sum + d.pageContent.length, 0);
 
         if (charCount < 200) {
             console.warn(`${file}: metin çıkmadı, atlandı`);
             continue;
         }
 
-        const chunks = await splitter.splitDocuments(pages);
+        const chunks = await splitter.splitDocuments(docs);
         await store.delete({ filter: { source: file } });
         await store.addDocuments(chunks);
 
         totalChunks += chunks.length;
         const sec = ((performance.now() - start) / 1000).toFixed(1);
-        console.log(`${file}: ${pages.length} bölüm, ${chunks.length} parça, ${sec} sn`);
+        console.log(`${file}: ${chunks.length} parça, ${sec} sn`);
     }
 } finally {
     await store.end();
