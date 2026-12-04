@@ -16,9 +16,20 @@ function requireUrl(name: string): string {
     return value;
 }
 
+function requirePort(name: string): number {
+    const text = requireEnv(name);
+    const port = Number(text);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+        throw new Error(`${name} geçersiz port: "${text}"`);
+    }
+    return port;
+}
+
 export const config = {
     ollamaBaseUrl: requireUrl("OLLAMA_BASE_URL"),
     chatModel: requireEnv("CHAT_MODEL"),
     embedModel: requireEnv("EMBED_MODEL"),
     databaseUrl: requireEnv("DATABASE_URL"),
+    port: requirePort("PORT"),
+    corsOrigin: requireUrl("CORS_ORIGIN"),
 };

@@ -1,0 +1,46 @@
+import express from "express";
+import cors from "cors";
+import { config } from "./config.js";
+import { answerQuestion } from "./rag/answer.js";
+import { getVectorStore } from "./rag/vectorStore.js";
+import type { Request, Response, NextFunction } from "express";
+import { error } from "console";
+
+const MAX_QUESTION_LENGTH = 500;
+const store = await getVectorStore();
+const app = express();
+app.use(cors({ origin: config.corsOrigin }));
+app.use(express.json({ limit: "10kb" }));
+
+app.get("/api/health", (_req, res) => {
+    res.json({ status: "ok" });
+});
+
+app.post("/api/chat", async (req, res) => {
+    const question = req.body?.question;
+    if (typeof question !== "string") {
+        res.status(400).json({ error: "Soru metin olmalıdır!" });
+        return;
+    }
+    const cleanQuestion = question.trim();
+    if (cleanQuestion.length === 0) {
+        res.status(400).json({ error: "Soru boş olamaz!" });
+        return;
+    }
+    if(cleanQuestion.length> MAX_QUESTION_LENGTH){
+        res.status(400).json({error: `Soru en fazla ${MAX_QUESTION_LENGTH} karakter olabilir!` });
+        return;
+    }
+    const result = await answerQuestion(store, cleanQuestion);
+    res.json(result);
+});
+
+// Hata yakalayıcı
+app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    console.error(err);
+    res.status(500).json({ error: "Şu anda cevap üretilemiyor, lütfen daha sonra tekrar deneyin." });
+});
+
+const server = app.listen(config.port, () => {
+    console.log(`Sunucu çalışıyor: http://localhost:${config.port}`);
+})
