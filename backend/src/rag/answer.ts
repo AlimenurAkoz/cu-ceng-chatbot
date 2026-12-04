@@ -1,7 +1,11 @@
 import type { PGVectorStore } from "@langchain/pgvector";
 import { chatModel, embeddings } from "./models.js";
+import { after } from "node:test";
+import { match } from "assert";
 
 const TOP_K = 4;
+const MAX_DISTANCE = 0.6;
+const NOT_FOUND_ANSWER = "Bu sorunun cevabı bulunamadı. Detay için bölüm sekreterliğine veya danışman hocanıza danışabilirsiniz.";
 const QUERY_INSTRUCTION = "Given a university student's question, retrieve relevant passages from official university and department documents that answer the question";
 const SYSTEM_PROMPT = `Sen bilgisayar mühendisliği bölümünün öğrenci asistanısın.
 Kurallar:
@@ -13,7 +17,7 @@ Kurallar:
 
 export interface Source {
     source: string;
-    page?: number;
+    page?: number | undefined;
     distance: number;
 }
 export interface AnswerResult {
@@ -33,6 +37,12 @@ export async function answerQuestion(store: PGVectorStore, question: string): Pr
 
     const results = await store.similaritySearchVectorWithScore(queryVector, TOP_K);
     const afterSearch = performance.now();
+    const searchMs = Math.round(afterSearch - start);
+    const bestDistance = results[0]?.[1];
+    if(bestDistance === undefined || bestDistance > MAX_DISTANCE){
+        return { answer: NOT_FOUND_ANSWER, sources: [], searchMs, answerMs: 0 };
+    }
+
     const context = results
         .map(([doc], i) => {
             const page = doc.metadata.page ? `, s. ${doc.metadata.page}` : "";
@@ -44,6 +54,7 @@ export async function answerQuestion(store: PGVectorStore, question: string): Pr
         ["system", SYSTEM_PROMPT],
         ["human", `Kaynaklar:\n\n${context}\n\n---\n\nSoru: ${question}`],
     ]);
+    const answerMs = Math.round(performance.now() - afterSearch);
     const afterAnswer = performance.now();
 
     return {
@@ -53,8 +64,8 @@ export async function answerQuestion(store: PGVectorStore, question: string): Pr
             page: doc.metadata.page,
             distance,
         })),
-        searchMs: Math.round(afterSearch - start),
-        answerMs: Math.round(afterAnswer - afterSearch),
+        searchMs,
+        answerMs,
         inputTokens:
             typeof reply.response_metadata?.prompt_eval_count === "number"
                 ? reply.response_metadata.prompt_eval_count

@@ -43,4 +43,15 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
 
 const server = app.listen(config.port, () => {
     console.log(`Sunucu çalışıyor: http://localhost:${config.port}`);
-})
+});
+
+function shutdown(signal: NodeJS.Signals){
+    console.log(`\n${signal} alındı, sunucu kapatılıyor...`);
+    server.close(() => {
+        store.end().finally(() => process.exit(0));
+    });
+    setTimeout(() => process.exit(1), 5000).unref();
+}
+
+process.once("SIGINT", shutdown);
+process.once("SIGTERM", shutdown);
