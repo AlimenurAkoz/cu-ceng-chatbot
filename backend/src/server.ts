@@ -4,7 +4,6 @@ import { config } from "./config.js";
 import { answerQuestion } from "./rag/answer.js";
 import { getVectorStore } from "./rag/vectorStore.js";
 import type { Request, Response, NextFunction } from "express";
-import { error } from "console";
 
 const MAX_QUESTION_LENGTH = 500;
 const store = await getVectorStore();
@@ -38,7 +37,15 @@ app.post("/api/chat", async (req, res) => {
 // Hata yakalayıcı
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     console.error(err);
-    res.status(500).json({ error: "Şu anda cevap üretilemiyor, lütfen daha sonra tekrar deneyin." });
+    const status =
+        typeof err === "object" && err !== null && "status" in err &&
+        typeof err.status === "number" && err.status >= 400 && err.status < 500
+            ? err.status
+            : 500;
+    const message = status === 500
+        ? "Şu anda cevap üretilemiyor, lütfen daha sonra tekrar deneyin."
+        : "Geçersiz istek.";
+    res.status(status).json({ error: message });
 });
 
 const server = app.listen(config.port, () => {
