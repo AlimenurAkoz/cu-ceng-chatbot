@@ -4,7 +4,7 @@ import { Observable, TimeoutError, timeout } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { ChatResponse } from './chat.models';
 
-const REQUEST_TIMEOUT_MS = 90_000;
+const REQUEST_TIMEOUT_MS = 180_000;
 
 @Injectable({ providedIn: 'root' })
 export class ChatService {
