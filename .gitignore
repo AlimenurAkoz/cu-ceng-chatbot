@@ -14,3 +14,4 @@ Desktop.ini
 
 # Crawler / elle indirilen belgeler -> şimdilik git'e girmeyecek
 data/raw/
+backend/data/crawled/
