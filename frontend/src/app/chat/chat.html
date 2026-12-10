@@ -1,7 +1,12 @@
 <div class="chat">
   <header class="chat__header">
-    <h1>CENG Asistan</h1>
-    <p>Sivas Cumhuriyet Üniversitesi · Bilgisayar Mühendisliği</p>
+    @if (logoVisible()) {
+    <img class="chat__logo" src="logo.png" alt="Bölüm logosu" (error)="logoVisible.set(false)" />
+    }
+    <div>
+      <h1>CENG Asistan</h1>
+      <p>Sivas Cumhuriyet Üniversitesi · Bilgisayar Mühendisliği</p>
+    </div>
   </header>
 
   <main class="chat__messages" #scroller>
@@ -22,6 +27,15 @@
     </div>
     }
 
+    @if (!hasUserMessage()) {
+    <div class="suggestions">
+      <p class="suggestions__title">Örnek sorular:</p>
+      @for (q of suggestions; track q) {
+      <button type="button" class="chip" [disabled]="loading()" (click)="askSuggestion(q)">{{ q }}</button>
+      }
+    </div>
+    }
+
     @if (loading()) {
     <div class="message message--typing">Yazıyor…</div>
     }
@@ -32,5 +46,11 @@
       [attr.maxlength]="maxLength" (input)="onInput($event)" (keydown.enter)="onEnter($event)"></textarea>
     <button type="button" [disabled]="!canSend()" (click)="send()">Gönder</button>
   </div>
-  <div class="chat__counter">{{ draft().length }} / {{ maxLength }}</div>
+  <footer class="chat__footer">
+    <span>{{ draft().length }} / {{ maxLength }}</span>
+    <p>
+      Cevaplar bölümün resmi belgelerine dayanır ancak hata içerebilir.
+      Kesin bilgi için bölüm sekreterliğine veya danışmanınıza başvurun.
+    </p>
+  </footer>
 </div>

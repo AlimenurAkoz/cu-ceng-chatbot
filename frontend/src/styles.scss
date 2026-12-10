@@ -1,3 +1,9 @@
+:root {
+  --brand: #1e3a8a;     
+  --brand-dark: #172e6e; 
+  --brand-soft: #e8edf8; 
+}
+
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body {

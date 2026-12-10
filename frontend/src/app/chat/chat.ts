@@ -11,6 +11,13 @@ import { ChatService, toUserMessage } from './chat.service';
 
 const WELCOME_ID = 0;
 
+const SUGGESTIONS = [
+  'Staj kaç iş günü?',
+  'Bütünleme sınavına kimler girebilir?',
+  'Devamsızlık sınırı nedir?',
+  'AGNO nasıl hesaplanır?',
+];
+
 function uniqueSources(sources: Source[]): Source[] {
   const seen = new Set<string>();
   return sources.filter((s) => {
@@ -30,6 +37,7 @@ export class Chat {
   private readonly chatService = inject(ChatService);
 
   protected readonly maxLength = MAX_QUESTION_LENGTH;
+  protected readonly suggestions = SUGGESTIONS;
 
   protected readonly messages = signal<ChatMessage[]>([
     {
@@ -40,6 +48,9 @@ export class Chat {
   ]);
   protected readonly draft = signal('');
   protected readonly loading = signal(false);
+  protected readonly logoVisible = signal(true);
+  protected readonly hasUserMessage = computed(() => this.messages().some((m) => m.role === 'user'));
+
 
   protected readonly canSend = computed(() => {
     const text = this.draft().trim();
@@ -68,11 +79,16 @@ export class Chat {
     this.send();
   }
 
-  protected send(): void {
+  protected askSuggestion(question: string): void {
+    this.draft.set(question);
+    this.send();
+  }
+
+    protected send(): void {
     if (!this.canSend()) return;
 
     const question = this.draft().trim();
-    const history = this.buildHistory(); // yeni soru eklenmeden ÖNCE al
+    const history = this.buildHistory();
     this.addMessage({ role: 'user', text: question });
     this.draft.set('');
     this.loading.set(true);
