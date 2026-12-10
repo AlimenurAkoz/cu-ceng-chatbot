@@ -1,24 +1,35 @@
 export interface Source {
-    source: string;
-    page?: number | undefined;
-    distance: number;
+  source: string;
+  page?: number | undefined;
+  distance: number;
 }
 
 export interface ChatResponse {
-    answer: string;
-    sources: Source[];
-    searchMs: number;
-    answerMs: number;
-    inputTokens?: number | undefined;
+  answer: string;
+  sources: Source[];
+  searchMs: number;
+  answerMs: number;
+  inputTokens?: number | undefined;
+  rewrittenQuestion?: string | undefined;
+  rewriteMs?: number | undefined;
 }
 
 export type Role = 'user' | 'assistant';
+
+export interface HistoryTurn {
+  role: Role;
+  content: string;
+}
+
 export interface ChatMessage {
-    id: number;
-    role: Role;
-    text: string;
-    sources?: Source[] | undefined;
-    isError?: boolean | undefined;
+  id: number;
+  role: Role;
+  text: string;
+  sources?: Source[] | undefined;
+  isError?: boolean | undefined;
+  searchedQuestion?: string | undefined;
 }
 
 export const MAX_QUESTION_LENGTH = 500;
+export const MAX_HISTORY_TURNS = 6;
+export const MAX_HISTORY_CONTENT = 1000;

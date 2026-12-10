@@ -1,7 +1,5 @@
 import type { PGVectorStore } from "@langchain/pgvector";
 import { chatModel, embeddings } from "./models.js";
-import { after } from "node:test";
-import { match } from "assert";
 
 const TOP_K = 4;
 const MAX_DISTANCE = 0.6;

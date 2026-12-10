@@ -1,6 +1,15 @@
 import { Component, ElementRef, afterRenderEffect, computed, inject, signal, viewChild } from '@angular/core';
-import { ChatMessage, MAX_QUESTION_LENGTH, Source } from './chat.models';
+import {
+  ChatMessage,
+  HistoryTurn,
+  MAX_HISTORY_CONTENT,
+  MAX_HISTORY_TURNS,
+  MAX_QUESTION_LENGTH,
+  Source,
+} from './chat.models';
 import { ChatService, toUserMessage } from './chat.service';
+
+const WELCOME_ID = 0;
 
 function uniqueSources(sources: Source[]): Source[] {
   const seen = new Set<string>();
@@ -24,7 +33,7 @@ export class Chat {
 
   protected readonly messages = signal<ChatMessage[]>([
     {
-      id: 0,
+      id: WELCOME_ID,
       role: 'assistant',
       text: 'Merhaba! Ders planı, devamsızlık, bütünleme, staj gibi konularda bölüm belgelerine dayanarak cevap verebilirim.',
     },
@@ -63,16 +72,18 @@ export class Chat {
     if (!this.canSend()) return;
 
     const question = this.draft().trim();
+    const history = this.buildHistory(); // yeni soru eklenmeden ÖNCE al
     this.addMessage({ role: 'user', text: question });
     this.draft.set('');
     this.loading.set(true);
 
-    this.chatService.ask(question).subscribe({
+    this.chatService.ask(question, history).subscribe({
       next: (res) => {
         this.addMessage({
           role: 'assistant',
           text: res.answer,
           sources: uniqueSources(res.sources),
+          searchedQuestion: res.rewrittenQuestion,
         });
         this.loading.set(false);
       },
@@ -82,6 +93,13 @@ export class Chat {
         this.loading.set(false);
       },
     });
+  }
+
+  private buildHistory(): HistoryTurn[] {
+    return this.messages()
+      .filter((m) => m.id !== WELCOME_ID && !m.isError)
+      .slice(-MAX_HISTORY_TURNS)
+      .map((m) => ({ role: m.role, content: m.text.slice(0, MAX_HISTORY_CONTENT) }));
   }
 
   private addMessage(message: Omit<ChatMessage, 'id'>): void {

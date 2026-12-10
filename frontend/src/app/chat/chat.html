@@ -6,37 +6,30 @@
 
   <main class="chat__messages" #scroller>
     @for (message of messages(); track message.id) {
-      <div
-        class="message"
-        [class.message--user]="message.role === 'user'"
-        [class.message--error]="message.isError"
-      >
-        <p class="message__text">{{ message.text }}</p>
+    <div class="message" [class.message--user]="message.role === 'user'" [class.message--error]="message.isError">
+      <p class="message__text">{{ message.text }}</p>
+      @if (message.searchedQuestion) {
+      <p class="message__searched">Aranan: {{ message.searchedQuestion }}</p>
+      }
 
-        @if (message.sources?.length) {
-          <ul class="message__sources">
-            @for (s of message.sources ?? []; track $index) {
-              <li>{{ s.source }}{{ s.page ? ', s. ' + s.page : '' }}</li>
-            }
-          </ul>
+      @if (message.sources?.length) {
+      <ul class="message__sources">
+        @for (s of message.sources ?? []; track $index) {
+        <li>{{ s.source }}{{ s.page ? ', s. ' + s.page : '' }}</li>
         }
-      </div>
+      </ul>
+      }
+    </div>
     }
 
     @if (loading()) {
-      <div class="message message--typing">Yazıyor…</div>
+    <div class="message message--typing">Yazıyor…</div>
     }
   </main>
 
   <div class="chat__input">
-    <textarea
-      rows="2"
-      placeholder="Sorunu yaz (Enter: gönder, Shift+Enter: yeni satır)"
-      [value]="draft()"
-      [attr.maxlength]="maxLength"
-      (input)="onInput($event)"
-      (keydown.enter)="onEnter($event)"
-    ></textarea>
+    <textarea rows="2" placeholder="Sorunu yaz (Enter: gönder, Shift+Enter: yeni satır)" [value]="draft()"
+      [attr.maxlength]="maxLength" (input)="onInput($event)" (keydown.enter)="onEnter($event)"></textarea>
     <button type="button" [disabled]="!canSend()" (click)="send()">Gönder</button>
   </div>
   <div class="chat__counter">{{ draft().length }} / {{ maxLength }}</div>

@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, TimeoutError, timeout } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { ChatResponse } from './chat.models';
+import { ChatResponse, HistoryTurn } from './chat.models';
 
 const REQUEST_TIMEOUT_MS = 180_000;
 
@@ -11,9 +11,9 @@ export class ChatService {
   private readonly http = inject(HttpClient);
   private readonly chatUrl = `${environment.apiUrl}/chat`;
 
-  ask(question: string): Observable<ChatResponse> {
+    ask(question: string, history: HistoryTurn[]): Observable<ChatResponse> {
     return this.http
-      .post<ChatResponse>(this.chatUrl, { question })
+      .post<ChatResponse>(this.chatUrl, { question, history })
       .pipe(timeout(REQUEST_TIMEOUT_MS));
   }
 }
