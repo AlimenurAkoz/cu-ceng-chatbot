@@ -20,7 +20,13 @@
       @if (message.sources?.length) {
       <ul class="message__sources">
         @for (s of message.sources ?? []; track $index) {
-        <li>{{ s.source }}{{ s.page ? ', s. ' + s.page : '' }}</li>
+        <li>
+          @if (s.source.startsWith('http')) {
+          <a [href]="s.source" target="_blank" rel="noopener">{{ sourceLabel(s.source) }}</a>
+          } @else {
+          {{ s.source }}{{ s.page ? ', s. ' + s.page : '' }}
+          }
+        </li>
         }
       </ul>
       }

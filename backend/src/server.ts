@@ -6,6 +6,7 @@ import { getVectorStore } from "./rag/vectorStore.js";
 import type { Request, Response, NextFunction } from "express";
 import { parseHistory } from "./rag/history.js";
 import { rewriteQuestion } from "./rag/rewrite.js";
+import { chatModel, embeddings } from "./rag/models.js";
 
 const MAX_QUESTION_LENGTH = 500;
 const store = await getVectorStore();
@@ -73,6 +74,19 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
 const server = app.listen(config.port, () => {
     console.log(`Sunucu çalışıyor: http://localhost:${config.port}`);
 });
+
+//Açılışta ısınma
+async function warmUp(): Promise<void> {
+    const start = performance.now();
+    try {
+        await embeddings.embedQuery("ısınma");
+        await chatModel.invoke("Merhaba");
+        console.log(`Modeller hazır (${Math.round(performance.now() - start)} ms)`);
+    } catch (err) {
+        console.error("Isınma başarısız (sunucu yine de çalışıyor):", err);
+    }
+}
+void warmUp();
 
 function shutdown(signal: NodeJS.Signals){
     console.log(`\n${signal} alındı, sunucu kapatılıyor...`);

@@ -13,8 +13,8 @@ const WELCOME_ID = 0;
 
 const SUGGESTIONS = [
   'Staj kaç iş günü?',
+  'Staj komisyonu kimlerden oluşur?',
   'Bütünleme sınavına kimler girebilir?',
-  'Devamsızlık sınırı nedir?',
   'AGNO nasıl hesaplanır?',
 ];
 
@@ -79,12 +79,17 @@ export class Chat {
     this.send();
   }
 
+  protected sourceLabel(url: string): string {
+    const u = new URL(url);
+    return u.hostname + u.pathname;
+  }
+  
   protected askSuggestion(question: string): void {
     this.draft.set(question);
     this.send();
   }
 
-    protected send(): void {
+  protected send(): void {
     if (!this.canSend()) return;
 
     const question = this.draft().trim();
