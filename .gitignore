@@ -4,7 +4,7 @@ dist/
 
 .angular/
 
-.log
+*.log
 npm-debug.log*
 
 # İşletim sistemi dosyaları, proje başka bilgisayarda açılırsa
