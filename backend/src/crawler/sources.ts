@@ -1,9 +1,7 @@
 export const SITE_BASE = "https://ceng1.cumhuriyet.edu.tr";
 
-/** Siteyi yormamak için istekler arası bekleme */
+//istekler arası bekleme
 export const REQUEST_DELAY_MS = 500;
-
-/** Kim olduğumuzu belirten nazik User-Agent */
 export const USER_AGENT = "cu-ceng-chatbot/1.0 (staj projesi; bolum belgelerinin indekslenmesi)";
 
 export interface PageSource {
