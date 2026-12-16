@@ -1,5 +1,6 @@
 export interface Source {
   source: string;
+  title?: string | undefined;
   page?: number | undefined;
   distance: number;
 }

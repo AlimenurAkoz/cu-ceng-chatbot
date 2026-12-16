@@ -12,10 +12,10 @@ import { ChatService, toUserMessage } from './chat.service';
 const WELCOME_ID = 0;
 
 const SUGGESTIONS = [
+  'Veri Yapıları dersini kim veriyor?',
+  '5. yarıyıl teknik seçmeli dersler neler?',
   'Staj kaç iş günü?',
-  'Staj komisyonu kimlerden oluşur?',
   'Bütünleme sınavına kimler girebilir?',
-  'AGNO nasıl hesaplanır?',
 ];
 
 function uniqueSources(sources: Source[]): Source[] {
@@ -43,7 +43,7 @@ export class Chat {
     {
       id: WELCOME_ID,
       role: 'assistant',
-      text: 'Merhaba! Ders planı, devamsızlık, bütünleme, staj gibi konularda bölüm belgelerine dayanarak cevap verebilirim.',
+      text: 'Merhaba! Ders planı ve ders içerikleri, bu dönemin ders programı ve dersi veren hocalar, sınav kuralları, staj, yatay geçiş, burs ve yurt gibi konularda bölümün ve üniversitenin resmî belgelerine dayanarak cevap verebilirim.',
     },
   ]);
   protected readonly draft = signal('');
@@ -83,7 +83,7 @@ export class Chat {
     const u = new URL(url);
     return u.hostname + u.pathname;
   }
-  
+
   protected askSuggestion(question: string): void {
     this.draft.set(question);
     this.send();

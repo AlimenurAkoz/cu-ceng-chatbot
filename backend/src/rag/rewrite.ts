@@ -5,9 +5,16 @@ const SYSTEM_PROMPT = `Sana bir sohbet geçmişi ve öğrencinin son sorusu veri
 Görevin: son soruyu, geçmişi okumadan da anlaşılacak tek ve bağımsız bir soruya dönüştürmek.
 Kurallar:
 1. Soruyu CEVAPLAMA, sadece yeniden yaz.
-2. Son soru zaten bağımsızsa aynen yaz.
-3. Sadece soruyu yaz; açıklama, tırnak veya ön ek ekleme.
-4. Türkçe yaz.`;
+2. Son soruda konu eksikse ("peki", "bu", "onun", "kaynak kitabı ne" gibi), geçmişte konuşulan EN SON dersi veya konuyu soruya açıkça ekle.
+3. Son soru zaten bağımsızsa aynen yaz.
+4. Sadece soruyu yaz; açıklama, tırnak veya ön ek ekleme.
+5. Türkçe yaz.
+Örnek:
+Sohbet geçmişi:
+Öğrenci: Erasmus başvurusu ne zaman yapılır?
+Asistan: Başvurular her yıl şubat ayında yapılır.
+Son soru: Peki şartları neler?
+Bağımsız soru: Erasmus başvurusunun şartları neler?`;
 
 function formatHistory(turns: ChatTurn[]): string {
     return turns

@@ -43,3 +43,11 @@ export async function removeSources(sources: string[]): Promise<number> {
     );
     return result.rowCount ?? 0;
 }
+
+export async function removeSourcePrefix(prefix: string): Promise<number> {
+    const result = await pool.query(
+        `DELETE FROM ${CHUNKS_TABLE} WHERE starts_with(metadata->>'source', $1)`,
+        [prefix],
+    );
+    return result.rowCount ?? 0;
+}

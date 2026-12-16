@@ -1,7 +1,10 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { crawlSite } from "../crawler/fetchSite.js";
-import { indexDocument, removeSources } from "../crawler/indexer.js";
+import { crawlBologna } from "../crawler/fetchBologna.js";
+import { crawlSchedule } from "../crawler/fetchSchedule.js";
+import { crawlSite, type CrawledDoc } from "../crawler/fetchSite.js";
+import { indexDocument, removeSourcePrefix, removeSources } from "../crawler/indexer.js";
+import { SITE_BASE } from "../crawler/sources.js";
 import { pool } from "../db/pool.js";
 
 const LEGACY_SOURCES = [
@@ -11,29 +14,79 @@ const LEGACY_SOURCES = [
     "lesson-plan.md",
 ];
 
+/** Ders programı PDF bağlantısının bulunduğu bölüm sayfası */
+const SCHEDULE_PAGE = "ceng:lisans-ders-programi";
+/** Ders programı belgelerinin kaynak adresi bu önekle başlar; yeni dönemde eskileri silmek için */
+const SCHEDULE_PREFIX = new URL("/api/files/download/", SITE_BASE).href;
+const BOLOGNA_COURSE = "bologna:ders-";
+
 const OUT_DIR = path.resolve("..", "data", "crawled");
 const dryRun = process.argv.includes("--dry");
 
+const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
 try {
-    const { docs, errors } = await crawlSite();
-    await mkdir(OUT_DIR, { recursive: true });
-    
-    for (const doc of docs) {
-        await writeFile(path.join(OUT_DIR, `${doc.source.replace("ceng:", "")}.md`), doc.text, "utf8");
+    console.log("Bölüm sitesi taranıyor...");
+    const site = await crawlSite();
+    console.log("Bologna Bilgi Paketi taranıyor (birkaç dakika sürebilir)...");
+    const bologna = await crawlBologna();
+    const errors = [...site.errors, ...bologna.errors];
+
+    console.log("Ders programı PDF'i okunuyor...");
+    // Bologna'daki düzgün ders adları ("VERİ YAPILARI" yerine "Veri Yapıları")
+    const names = new Map(
+        bologna.docs
+            .filter((d) => d.source.startsWith(BOLOGNA_COURSE))
+            .map((d) => {
+                const code = d.source.slice(BOLOGNA_COURSE.length);
+                return [code, d.title.slice(code.length + 1).replace(/ Dersi$/, "")] as const;
+            }),
+    );
+    const pdfUrl = site.docs
+        .find((d) => d.source === SCHEDULE_PAGE)
+        ?.files.find((f) => f.toLowerCase().endsWith(".pdf"));
+    let schedule: CrawledDoc[] = [];
+    if (!pdfUrl) {
+        errors.push("Ders programı: PDF bağlantısı bulunamadı");
+    } else {
+        try {
+            schedule = await crawlSchedule(pdfUrl, names);
+        } catch (err) {
+            errors.push(`Ders programı: ${message(err)}`);
+        }
     }
 
+    const docs = [...site.docs, ...bologna.docs, ...schedule];
+
+    await mkdir(OUT_DIR, { recursive: true });
+    for (const doc of docs) {
+        await writeFile(path.join(OUT_DIR, `${doc.source.replace(":", "_")}.md`), doc.text, "utf8");
+    }
+    if (bologna.skipped.length > 0) {
+        console.log(
+            `Bilgi paketi boş olduğu için atlanan dersler (${bologna.skipped.length}): ${bologna.skipped.join(", ")}`,
+        );
+    }
     if (dryRun) {
-        console.log(`Deneme modu: ${docs.length} sayfa dosyaya yazıldı, veritabanına dokunulmadı.`);
+        console.log(
+            `Deneme modu: bölüm sitesinden ${site.docs.length}, Bologna'dan ${bologna.docs.length}, ` +
+                `ders programından ${schedule.length} belge dosyaya yazıldı, veritabanına dokunulmadı.`,
+        );
     } else {
         const removed = await removeSources(LEGACY_SOURCES);
         console.log(`Eski kaynaklardan silinen parça: ${removed}`);
+        // Sadece yeni program başarıyla okunduysa eski dönemin kayıtlarını sil
+        if (schedule.length > 0) {
+            const old = await removeSourcePrefix(SCHEDULE_PREFIX);
+            console.log(`Eski ders programından silinen parça: ${old}`);
+        }
 
-        const results: { sayfa: string; parça: number }[] = [];
+        const results: { belge: string; parça: number }[] = [];
         for (const doc of docs) {
             try {
-                results.push({ sayfa: doc.title, parça: await indexDocument(doc) });
+                results.push({ belge: doc.title, parça: await indexDocument(doc) });
             } catch (err) {
-                errors.push(`${doc.url}: ${err instanceof Error ? err.message : String(err)}`);
+                errors.push(`${doc.url}: ${message(err)}`);
             }
         }
         console.table(results);
