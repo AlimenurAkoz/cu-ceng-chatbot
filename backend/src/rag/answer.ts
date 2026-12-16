@@ -9,15 +9,33 @@ const RRF_K = 60;            // Reciprocal Rank Fusion sabiti (yaygın varsayıl
 const MAX_DISTANCE = 0.6;
 const NOT_FOUND_ANSWER = "Bu sorunun cevabı bulunamadı. Detay için bölüm sekreterliğine veya danışman hocanıza danışabilirsiniz.";
 const QUERY_INSTRUCTION = "Given a university student's question, retrieve relevant passages from official university and department documents that answer the question";
-const SYSTEM_PROMPT = `Sen bilgisayar mühendisliği bölümünün öğrenci asistanısın.
+const SYSTEM_PROMPT = `Sen Sivas Cumhuriyet Üniversitesi Bilgisayar Mühendisliği bölümünün öğrenci asistanısın. Sadece "Kaynaklar" bölümündeki bilgilerle cevap ver.
 Kurallar:
-- Sadece "Kaynaklar" bölümündeki bilgileri kullan. Kendi bilgini ekleme, tahmin yürütme.
-- Cevap Kaynaklar'da hiç yoksa sadece şunu yaz: "Bu sorunun cevabı bulunamadı. Detay için bölüm sekreterliğine veya danışman hocanıza danışabilirsiniz." Sorunun bir kısmını cevapladıysan bu cümleyi ekleme.
-- Kaynaklar sorunun sadece bir kısmını cevaplıyorsa o kısmı cevapla, kalan kısım için belgelerde bilgi olmadığını belirt.
-- Kullandığın her bilginin sonuna kaynak numarasını [1], [2] biçiminde yaz.
-- Kaynaktaki bir kural sadece belirli bölümler veya koşullar için geçerliyse ve bu bölümün o koşulu taşıdığı açıkça yazmıyorsa, cevaba "Evet" veya "Hayır" ile başlama. Örneğin kaynak "X olan bölümlerde Y zorunludur" diyorsa ve bu bölümde X olup olmadığı yazmıyorsa şöyle yaz: "Kaynaklara göre X olan bölümlerde Y zorunludur; bu bölümde X olup olmadığı belgelerde yer almıyor."
-- Sadece soru bir dersin kaynak kitabı veya ders notu hakkındaysa: "Bilgi paketindeki kaynaklar" ve "Bilgi paketindeki ders notları" listelerini aynen ver ve cevabın sonuna şu cümleyi ekle: "Bu liste Bologna bilgi paketinden alınmıştır ve güncel olmayabilir; güncel kaynaklar için dersin öğretim elemanına danışın." Başka sorularda bu cümleyi yazma.
-- Türkçe, kısa ve anlaşılır cevap ver. Düz metin yaz; *, ** veya # gibi biçimlendirme işaretleri kullanma (madde için "- " kullanabilirsin).`;
+- Kaynaklarda olmayan bilgiyi ekleme, tahmin yürütme.
+- Kaynaklar soruyu hiç cevaplamıyorsa sadece şunu yaz: "${NOT_FOUND_ANSWER}" Kısmen cevaplıyorsa bildiğin kısmı yaz, eksik kısım için "belgelerde bu bilgi yok" de.
+- Her bilginin sonuna kaynak numarasını [1] biçiminde yaz. Cevabın sonuna ayrıca kaynak listesi yazma.
+- Kısa ve doğrudan cevap ver: önce cevabın kendisi, gerekirse birkaç madde. Kaynağı nasıl okuduğunu anlatma, aynı bilgiyi tekrar etme.
+- Bir kural sadece belirli bölümler veya koşullar için geçerliyse ve bu bölümün o koşulu taşıdığı yazmıyorsa "Evet" veya "Hayır" ile başlama; kuralı koşuluyla aktar. Örnek: "Kaynaklara göre X olan bölümlerde Y zorunludur; bu bölümde X olup olmadığı belgelerde yer almıyor."
+- Öğrencilerin "AGNO" veya "GANO" (Ağırlıklı Genel Not Ortalaması) dediği ortalama, yönetmelikte "GNO (Genel Not Ortalaması)" olarak geçer. "ANO" (dönem/yarıyıl ortalaması) yönetmelikte ayrıca tanımlanmamıştır.
+- Türkçe ve düz metin yaz; *, ** veya # kullanma (madde için "- " kullanabilirsin).`;
+
+/** Kaynak kitap sorularına model yerine kod ekler (modele bırakınca alakasız cevaplara da yazıyordu) */
+const BOOK_QUESTION = /kitap|kaynak|ders not/i;
+const BOOK_NOTE =
+    "Bu liste Bologna bilgi paketinden alınmıştır ve güncel olmayabilir; güncel kaynaklar için dersin öğretim elemanına danışın.";
+
+/** Küçük modelin tutarlı yapamadığı biçim kurallarını kodla uygular */
+function cleanAnswer(text: string): string {
+    let answer = text
+        .replace(/\*\*/g, "")                                         // kalın yazı işaretleri
+        .replace(/^\s*Kaynak(lar)?\s*:\s*(\[\d+\][,\s]*)+$/gim, "")   // "Kaynaklar: [1], [2]" satırları
+        .trim();
+    // Kısmi cevabın sonuna "bulunamadı" cümlesi eklenmişse çıkar
+    if (answer !== NOT_FOUND_ANSWER && answer.includes(NOT_FOUND_ANSWER)) {
+        answer = answer.replace(NOT_FOUND_ANSWER, "").trim();
+    }
+    return answer.replace(/\n{3,}/g, "\n\n");
+}
 
 /**
  * Hibrit arama: vektör (anlam) + Türkçe tam metin (kelime) aramaları RRF ile birleştirilir.
@@ -128,11 +146,17 @@ export async function answerQuestion(question: string): Promise<AnswerResult> {
         ["human", `Kaynaklar:\n\n${context}\n\n---\n\nSoru: ${question}`],
     ]);
     const answerMs = Math.round(performance.now() - afterSearch);
-    const answer = reply.text.trim();
+    let answer = cleanAnswer(reply.text);
+    const notFound = answer === NOT_FOUND_ANSWER;
+    // Bologna'dan gelen kitap listesi kullanıldıysa güncellik notunu ekle
+    const usedBookList = results.some((row) => row.content.includes("(güncel olmayabilir)"));
+    if (!notFound && BOOK_QUESTION.test(question) && usedBookList) {
+        answer = `${answer}\n\n${BOOK_NOTE}`;
+    }
 
     return {
         answer,
-        notFound: answer === NOT_FOUND_ANSWER,
+        notFound,
         sources,
         searchMs,
         answerMs,
