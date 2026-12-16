@@ -6,13 +6,18 @@ import { crawlSite, type CrawledDoc } from "../crawler/fetchSite.js";
 import { indexDocument, removeSourcePrefix, removeSources } from "../crawler/indexer.js";
 import { SITE_BASE } from "../crawler/sources.js";
 import { pool } from "../db/pool.js";
+import { loadRegulation } from "../ingest/regulation.js";
 
 const LEGACY_SOURCES = [
     "general-information.pdf",
     "internship-general.pdf",
     "internship-important.pdf",
     "lesson-plan.md",
+    "exam-regulations.pdf", // eski, madde bilgisi olmadan parçalanmış yönetmelik kaydı
 ];
+
+/** Yönetmelik PDF'i elle indirilir; tarama sırasında madde madde indekslenir */
+const REGULATION_FILE = path.resolve("..", "data", "raw", "exam-regulations.pdf");
 
 /** Ders programı PDF bağlantısının bulunduğu bölüm sayfası */
 const SCHEDULE_PAGE = "ceng:lisans-ders-programi";
@@ -56,7 +61,15 @@ try {
         }
     }
 
-    const docs = [...site.docs, ...bologna.docs, ...schedule];
+    console.log("Yönetmelik okunuyor...");
+    let regulation: CrawledDoc[] = [];
+    try {
+        regulation = await loadRegulation(REGULATION_FILE);
+    } catch (err) {
+        errors.push(`Yönetmelik: ${message(err)}`);
+    }
+
+    const docs = [...site.docs, ...bologna.docs, ...schedule, ...regulation];
 
     await mkdir(OUT_DIR, { recursive: true });
     for (const doc of docs) {
@@ -70,7 +83,8 @@ try {
     if (dryRun) {
         console.log(
             `Deneme modu: bölüm sitesinden ${site.docs.length}, Bologna'dan ${bologna.docs.length}, ` +
-                `ders programından ${schedule.length} belge dosyaya yazıldı, veritabanına dokunulmadı.`,
+                `ders programından ${schedule.length}, yönetmelikten ${regulation.length} belge dosyaya yazıldı, ` +
+                "veritabanına dokunulmadı.",
         );
     } else {
         const removed = await removeSources(LEGACY_SOURCES);

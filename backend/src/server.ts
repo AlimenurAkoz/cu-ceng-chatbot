@@ -2,14 +2,13 @@ import express from "express";
 import cors from "cors";
 import { config } from "./config.js";
 import { answerQuestion } from "./rag/answer.js";
-import { getVectorStore } from "./rag/vectorStore.js";
+import { pool } from "./db/pool.js";
 import type { Request, Response, NextFunction } from "express";
 import { parseHistory } from "./rag/history.js";
 import { rewriteQuestion } from "./rag/rewrite.js";
 import { chatModel, embeddings } from "./rag/models.js";
 
 const MAX_QUESTION_LENGTH = 500;
-const store = await getVectorStore();
 const app = express();
 app.use(cors({ origin: config.corsOrigin }));
 app.use(express.json({ limit: "32kb" }));
@@ -39,7 +38,7 @@ app.post("/api/chat", async (req, res) => {
         res.status(400).json({ error: parsed.error });
         return;
     }
-    
+
     let searchQuestion = cleanQuestion;
     let rewriteMs: number | undefined;
     if (parsed.turns.length > 0) {
@@ -49,7 +48,7 @@ app.post("/api/chat", async (req, res) => {
         console.log(`[rewrite] "${cleanQuestion}" → "${searchQuestion}" (${rewriteMs} ms)`);
     }
 
-    const result = await answerQuestion(store, searchQuestion);
+    const result = await answerQuestion(searchQuestion);
     res.json({
         ...result,
         rewrittenQuestion: searchQuestion !== cleanQuestion ? searchQuestion : undefined,
@@ -62,7 +61,7 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     console.error(err);
     const status =
         typeof err === "object" && err !== null && "status" in err &&
-        typeof err.status === "number" && err.status >= 400 && err.status < 500
+            typeof err.status === "number" && err.status >= 400 && err.status < 500
             ? err.status
             : 500;
     const message = status === 500
@@ -88,10 +87,10 @@ async function warmUp(): Promise<void> {
 }
 void warmUp();
 
-function shutdown(signal: NodeJS.Signals){
+function shutdown(signal: NodeJS.Signals) {
     console.log(`\n${signal} alındı, sunucu kapatılıyor...`);
     server.close(() => {
-        store.end().finally(() => process.exit(0));
+        pool.end().finally(() => process.exit(0));
     });
     setTimeout(() => process.exit(1), 5000).unref();
 }

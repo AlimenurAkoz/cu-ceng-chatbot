@@ -1,11 +1,11 @@
 import { FORMS_SOURCE, PAGES, REQUEST_DELAY_MS, SITE_BASE, USER_AGENT, type PageSource } from "./sources.js";
 
 export interface CrawledDoc {
-    source: string;   
+    source: string;
     title: string;
-    url: string;     
-    text: string; 
-    files: string[];  
+    url: string;
+    text: string;
+    files: string[];
 }
 
 interface Section {
@@ -22,6 +22,27 @@ interface FormItem {
     category: string;
     sort_order: number;
 }
+
+/** Akademik Personel sayfasındaki kişi kaydı */
+interface Person {
+    name?: string;
+    link?: string;
+    mail?: string;
+    tel?: string;
+    office?: string;
+    degree?: string;
+    research?: string;
+}
+
+/** Ön Şartlı Dersler sayfasındaki ders kaydı */
+interface PrereqCourse {
+    kodu?: string;
+    adi?: string;
+    yy?: string;
+}
+
+/** Soyad (aksansız, küçük harf) → güncel unvanlı ad. Akademik Personel sayfasından doldurulur. */
+type People = Map<string, string>;
 
 const SKIP_KEYS = new Set(["id", "icon", "image", "image_url", "color", "sort_order", "order"]);
 const FILE_LINK = /(?:https?:\/\/[^\s"'<>)]+|\/(?:downloads|api\/files\/download)\/[^"'<>)\n]+?)\.(?:pdf|docx?)/gi;
@@ -81,37 +102,122 @@ function flatten(value: unknown): string {
     return "";
 }
 
-function contentToText(raw: string): string {
+function parseJson(raw: string): unknown {
     const trimmed = raw.trim();
-    if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
-        try {
-            return flatten(JSON.parse(trimmed));
-        } catch {
-            // JSON değil, düz metin olarak devam et
-        }
+    if (!trimmed.startsWith("[") && !trimmed.startsWith("{")) return undefined;
+    try {
+        return JSON.parse(trimmed);
+    } catch {
+        return undefined;
     }
-    return stripHtml(trimmed);
+}
+
+function contentToText(raw: string): string {
+    const json = parseJson(raw);
+    return json === undefined ? stripHtml(raw.trim()) : flatten(json);
 }
 
 function collectFiles(raw: string): string[] {
     return [...raw.matchAll(FILE_LINK)].map((m) => new URL(m[0], SITE_BASE).href);
 }
 
-async function fetchPage(page: PageSource): Promise<CrawledDoc> {
+// ---------- Özel biçimlendirilen sayfalar ----------
+
+/** "Takçı", "TAKCI" → "takci": unvanları farklı yazılmış aynı kişiyi eşleştirmek için */
+const fold = (s: string) =>
+    s.toLocaleLowerCase("tr")
+        .replace(/ç/g, "c").replace(/ğ/g, "g").replace(/ı/g, "i")
+        .replace(/ö/g, "o").replace(/ş/g, "s").replace(/ü/g, "u")
+        .trim();
+const surname = (name: string) => fold(name.split(/\s+/).at(-1) ?? "");
+
+/** "VERİ YAPILARI" → "Veri Yapıları" */
+const titleCase = (s: string) =>
+    s.toLocaleLowerCase("tr")
+        .split(" ")
+        .map((w) => (w === "ve" ? w : w.charAt(0).toLocaleUpperCase("tr") + w.slice(1)))
+        .join(" ");
+
+/** Akademik Personel: alanları etiketli yazar ve güncel unvanları people'a kaydeder */
+function formatPeople(sections: Section[], people: People): string[] {
+    const parts: string[] = [];
+    for (const section of sections) {
+        const list = parseJson(section.content_tr ?? "");
+        if (!Array.isArray(list)) continue;
+        for (const p of list as Person[]) {
+            const name = p.name?.trim();
+            if (!name) continue;
+            people.set(surname(name), name);
+            const degree = p.degree?.trim();
+            const lines = [
+                p.mail?.trim() && `E-posta: ${p.mail.trim()}`,
+                p.tel?.trim() && `Telefon: ${p.tel.trim()}`,
+                p.office?.trim() && `Ofis (oda): ${p.office.trim()}`,
+                p.link?.trim() && `AVESİS profili: ${p.link.trim()}`,
+                degree && `Son öğrenim (üniversite): ${degree.replace(/\s*\(Devam\)$/i, " (devam ediyor)")}`,
+                p.research?.trim() && `Çalışma alanları: ${p.research.trim()}`,
+            ].filter(Boolean);
+            parts.push(`## ${name}\n${lines.join("\n")}`);
+        }
+    }
+    return parts;
+}
+
+/** Danışmanlar: sitedeki eski unvanların yerine Akademik Personel'deki güncel ad yazılır */
+function formatAdvisors(sections: Section[], people: People): string[] {
+    const lines = sections.flatMap((s) => {
+        const listed = s.title_tr?.trim();
+        if (!listed) return [];
+        const name = people.get(surname(listed)) ?? listed;
+        const code = s.content_tr?.trim();
+        return [`- ${name}${code ? ` (Microsoft Teams ekip kodu: ${code})` : ""}`];
+    });
+    return [`## Lisans öğrencilerinin danışman öğretim üyeleri\n${lines.join("\n")}`];
+}
+
+/** Ön şartlı dersler: JSON satırlarını okunur cümlelere çevirir */
+function formatPrereqs(sections: Section[]): string[] {
+    const course = (c: PrereqCourse | undefined) =>
+        c?.adi ? `${c.kodu ?? ""} ${titleCase(c.adi)}${c.yy ? ` (${c.yy}. yarıyıl)` : ""}`.trim() : "";
+    const lines = sections.flatMap((s) => {
+        const target = course(parseJson(s.title_tr ?? "") as PrereqCourse | undefined);
+        const prereq = course(parseJson(s.content_tr ?? "") as PrereqCourse | undefined);
+        return target && prereq ? [`- ${target} dersinin ön şartı: ${prereq} dersi.`] : [];
+    });
+    return [
+        "Aşağıdaki derslerin ön şartı vardır; listede olmayan derslerin bu sayfaya göre ön şartı yoktur.",
+        lines.join("\n"),
+        "Not: Bu sayfadaki ders kodları 2026 müfredatındaki kodlardan farklı olabilir; dersleri adlarıyla eşleştirin.",
+    ];
+}
+
+const FORMATTERS: Record<string, (sections: Section[], people: People) => string[]> = {
+    "kisiler-akademik": formatPeople,
+    "lisans-danisman": formatAdvisors,
+    "lisans-onsartli": formatPrereqs,
+};
+
+// ---------- Sayfalar ----------
+
+async function fetchPage(page: PageSource, people: People): Promise<CrawledDoc> {
     const data = await getJson(`/api/department-info/${page.slug}`);
     if (!Array.isArray(data)) throw new Error(`${page.slug}: beklenmeyen cevap biçimi`);
 
     const sections = (data as Section[]).toSorted((a, b) => a.sort_order - b.sort_order);
     const parts: string[] = [`# ${page.title}`];
-    const files: string[] = [];
+    const files = sections.flatMap((s) => collectFiles(s.content_tr ?? ""));
 
-    for (const section of sections) {
-        const raw = section.content_tr ?? "";
-        const body = raw ? contentToText(raw) : "";
-        const heading = section.title_tr?.trim();
-        if (heading) parts.push(`## ${heading}`);
-        if (body) parts.push(body);
-        files.push(...collectFiles(raw));
+    const formatter = FORMATTERS[page.slug];
+    if (formatter) {
+        parts.push(...formatter(sections, people));
+    } else {
+        for (const section of sections) {
+            const raw = section.content_tr ?? "";
+            const body = raw ? contentToText(raw) : "";
+            const heading = section.title_tr?.trim();
+            if (heading) parts.push(`## ${heading}`);
+            if (body) parts.push(body);
+        }
     }
 
     return {
@@ -162,10 +268,12 @@ async function fetchForms(): Promise<CrawledDoc> {
 export async function crawlSite(): Promise<{ docs: CrawledDoc[]; errors: string[] }> {
     const docs: CrawledDoc[] = [];
     const errors: string[] = [];
+    // PAGES sırasında Akademik Personel, Danışman sayfasından önce gelmeli (güncel unvanlar için)
+    const people: People = new Map();
 
     for (const page of PAGES) {
         try {
-            docs.push(await fetchPage(page));
+            docs.push(await fetchPage(page, people));
         } catch (err) {
             errors.push(err instanceof Error ? err.message : String(err));
         }

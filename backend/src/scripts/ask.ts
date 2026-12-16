@@ -1,5 +1,5 @@
+import { pool } from "../db/pool.js";
 import { answerQuestion } from "../rag/answer.js";
-import { getVectorStore } from "../rag/vectorStore.js";
 
 const question = process.argv.slice(2).join(" ").trim();
 if (!question) {
@@ -7,14 +7,14 @@ if (!question) {
     process.exit(1);
 }
 
-const store = await getVectorStore();
 try {
-    const result = await answerQuestion(store, question);
+    const result = await answerQuestion(question);
 
     console.log(`\n${question}\n`);
     console.log(`${result.answer}\n`);
 
-    console.log("Kaynaklar:");
+    // Teşhis için kaynaklar "bulunamadı" durumunda da yazdırılır
+    console.log(result.notFound ? "Kaynaklar (cevapta kullanılmadı):" : "Kaynaklar:");
     result.sources.forEach((s, i) => {
         const page = s.page ? `, s. ${s.page}` : "";
         console.log(`[${i + 1}] ${s.source}${page}  (mesafe: ${s.distance.toFixed(3)})`);
@@ -24,5 +24,5 @@ try {
         `\n Arama: ${result.searchMs} ms | Cevap: ${result.answerMs} ms | Girdi token: ${result.inputTokens ?? "?"}`,
     );
 } finally {
-    await store.end();
+    await pool.end();
 }

@@ -7,6 +7,7 @@ export interface Source {
 
 export interface ChatResponse {
   answer: string;
+  notFound?: boolean | undefined;
   sources: Source[];
   searchMs: number;
   answerMs: number;

@@ -103,7 +103,7 @@ export class Chat {
         this.addMessage({
           role: 'assistant',
           text: res.answer,
-          sources: uniqueSources(res.sources),
+          sources: res.notFound ? [] : uniqueSources(res.sources),
           searchedQuestion: res.rewrittenQuestion,
         });
         this.loading.set(false);

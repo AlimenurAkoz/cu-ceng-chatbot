@@ -15,7 +15,7 @@ export const PAGES: PageSource[] = [
     { slug: "bolum-iletisim", title: "Bölüm İletişim Bilgileri", path: "/bolum/iletisim" },
     { slug: "kisiler-yonetim", title: "Bölüm Yönetimi", path: "/kisiler/yonetim" },
     { slug: "kisiler-idari", title: "İdari Personel", path: "/kisiler/idari" },
-    { slug: "kisiler-akademik", title: "Akademik Personel", path: "/kisiler/akademik" },
+    { slug: "kisiler-akademik", title: "Akademik Personel (Bölüm Hocaları ve Öğretim Elemanları)", path: "/kisiler/akademik" },
     { slug: "lisans-genel", title: "Lisans Programı - Genel Bilgiler", path: "/lisans/genel" },
     { slug: "lisans-dersler", title: "Lisans - Ders Planı ve Ders İçerikleri", path: "/lisans/dersler" },
     { slug: "lisans-ders-programi", title: "Lisans - Haftalık Ders Programı", path: "/lisans/program" },

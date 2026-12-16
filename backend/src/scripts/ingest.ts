@@ -7,8 +7,8 @@ import { getVectorStore } from "../rag/vectorStore.js";
 const RAW_DIR = resolve(import.meta.dirname, "../../../data/raw");
 const SUPPORTED = [".pdf", ".md", ".txt"];
 
-const files = (await readdir(RAW_DIR)).filter((f) =>
-    SUPPORTED.includes(extname(f).toLowerCase()),
+const files = (await readdir(RAW_DIR)).filter(
+    (f) => SUPPORTED.includes(extname(f).toLowerCase()) && f !== "exam-regulations.pdf", // yönetmelik crawl ile indeksleniyor
 );
 
 if (files.length === 0) {
