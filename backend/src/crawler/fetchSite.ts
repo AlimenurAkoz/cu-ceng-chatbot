@@ -41,8 +41,11 @@ interface PrereqCourse {
     yy?: string;
 }
 
-/** Soyad (aksansız, küçük harf) → güncel unvanlı ad. Akademik Personel sayfasından doldurulur. */
-type People = Map<string, string>;
+/** Akademik Personel sayfasından doldurulur: soyad (aksansız, küçük harf) → güncel unvanlı ad ve sıralı tam liste */
+interface People {
+    bySurname: Map<string, string>;
+    names: string[];
+}
 
 const SKIP_KEYS = new Set(["id", "icon", "image", "image_url", "color", "sort_order", "order"]);
 const FILE_LINK = /(?:https?:\/\/[^\s"'<>)]+|\/(?:downloads|api\/files\/download)\/[^"'<>)\n]+?)\.(?:pdf|docx?)/gi;
@@ -147,7 +150,8 @@ function formatPeople(sections: Section[], people: People): string[] {
         for (const p of list as Person[]) {
             const name = p.name?.trim();
             if (!name) continue;
-            people.set(surname(name), name);
+            people.bySurname.set(surname(name), name);
+            people.names.push(name);
             const degree = p.degree?.trim();
             const lines = [
                 p.mail?.trim() && `E-posta: ${p.mail.trim()}`,
@@ -168,7 +172,7 @@ function formatAdvisors(sections: Section[], people: People): string[] {
     const lines = sections.flatMap((s) => {
         const listed = s.title_tr?.trim();
         if (!listed) return [];
-        const name = people.get(surname(listed)) ?? listed;
+        const name = people.bySurname.get(surname(listed)) ?? listed;
         const code = s.content_tr?.trim();
         return [`- ${name}${code ? ` (Microsoft Teams ekip kodu: ${code})` : ""}`];
     });
@@ -189,6 +193,37 @@ function formatPrereqs(sections: Section[]): string[] {
         lines.join("\n"),
         "Not: Bu sayfadaki ders kodları 2026 müfredatındaki kodlardan farklı olabilir; dersleri adlarıyla eşleştirin.",
     ];
+}
+
+/** Unvan sırası (listede bu sırayla yazılır) */
+const RANKS: [prefix: string][] = [["Prof. Dr."], ["Doç. Dr."], ["Dr. Öğr. Üyesi"], ["Öğr. Gör."], ["Arş. Gör."]];
+
+/**
+ * "Bölümde hangi hocalar var?" için ayrı, kısa bir belge: tam liste numaralı ve tek parçada durur.
+ * (Küçük model gruplu ya da virgüllü listede ilk birkaç kişiyi sayıp duruyordu; numaralı listeyi eksiksiz aktarır.)
+ */
+function staffListDoc(names: string[]): CrawledDoc {
+    const page = PAGES.find((p) => p.slug === "kisiler-akademik");
+    const title = "Bölüm Hocaları - Tüm Akademik Kadro Listesi";
+    const rankOf = (n: string) => {
+        const i = RANKS.findIndex(([prefix]) => n.startsWith(prefix));
+        return i === -1 ? RANKS.length : i;
+    };
+    const sorted = names.toSorted((a, b) => rankOf(a) - rankOf(b)); // stabil: aynı unvanda sitedeki sıra korunur
+    const lines = sorted.map((n, i) => `${i + 1}. ${n}`);
+
+    return {
+        source: "ceng:kisiler-akademik-liste",
+        title,
+        url: `${new URL(page?.path ?? "/kisiler/akademik", SITE_BASE).href}#liste`,
+        text: [
+            `# ${title}`,
+            `Bilgisayar Mühendisliği bölümünde toplam ${names.length} öğretim elemanı (hoca) görev yapmaktadır. Listenin tamamı (${names.length} kişi):`,
+            lines.join("\n"),
+            "Her hocanın e-posta, telefon ve oda (ofis) bilgisi Akademik Personel sayfasındadır.",
+        ].join("\n\n"),
+        files: [],
+    };
 }
 
 const FORMATTERS: Record<string, (sections: Section[], people: People) => string[]> = {
@@ -269,7 +304,7 @@ export async function crawlSite(): Promise<{ docs: CrawledDoc[]; errors: string[
     const docs: CrawledDoc[] = [];
     const errors: string[] = [];
     // PAGES sırasında Akademik Personel, Danışman sayfasından önce gelmeli (güncel unvanlar için)
-    const people: People = new Map();
+    const people: People = { bySurname: new Map(), names: [] };
 
     for (const page of PAGES) {
         try {
@@ -279,6 +314,7 @@ export async function crawlSite(): Promise<{ docs: CrawledDoc[]; errors: string[
         }
         await sleep(REQUEST_DELAY_MS);
     }
+    if (people.names.length > 0) docs.push(staffListDoc(people.names));
 
     try {
         docs.push(await fetchForms());

@@ -11,13 +11,16 @@ const NOT_FOUND_ANSWER = "Bu sorunun cevabı bulunamadı. Detay için bölüm se
 const QUERY_INSTRUCTION = "Given a university student's question, retrieve relevant passages from official university and department documents that answer the question";
 const SYSTEM_PROMPT = `Sen Sivas Cumhuriyet Üniversitesi Bilgisayar Mühendisliği bölümünün öğrenci asistanısın. Sadece "Kaynaklar" bölümündeki bilgilerle cevap ver.
 Kurallar:
-- Kaynaklarda olmayan bilgiyi ekleme, tahmin yürütme.
-- Kaynaklar soruyu hiç cevaplamıyorsa sadece şunu yaz: "${NOT_FOUND_ANSWER}" Kısmen cevaplıyorsa bildiğin kısmı yaz, eksik kısım için "belgelerde bu bilgi yok" de.
-- Her bilginin sonuna kaynak numarasını [1] biçiminde yaz. Cevabın sonuna ayrıca kaynak listesi yazma.
-- Kısa ve doğrudan cevap ver: önce cevabın kendisi, gerekirse birkaç madde. Kaynağı nasıl okuduğunu anlatma, aynı bilgiyi tekrar etme.
-- Bir kural sadece belirli bölümler veya koşullar için geçerliyse ve bu bölümün o koşulu taşıdığı yazmıyorsa "Evet" veya "Hayır" ile başlama; kuralı koşuluyla aktar. Örnek: "Kaynaklara göre X olan bölümlerde Y zorunludur; bu bölümde X olup olmadığı belgelerde yer almıyor."
-- Öğrencilerin "AGNO" veya "GANO" (Ağırlıklı Genel Not Ortalaması) dediği ortalama, yönetmelikte "GNO (Genel Not Ortalaması)" olarak geçer. "ANO" (dönem/yarıyıl ortalaması) yönetmelikte ayrıca tanımlanmamıştır.
-- Türkçe ve düz metin yaz; *, ** veya # kullanma (madde için "- " kullanabilirsin).`;
+1. Kaynaklarda olmayan bilgiyi ekleme, tahmin yürütme.
+2. Kaynaklar soruyu hiç cevaplamıyorsa sadece şunu yaz: "${NOT_FOUND_ANSWER}" Kısmen cevaplıyorsa bildiğin kısmı yaz, eksik kısım için "belgelerde bu bilgi yok" de.
+3. Her bilginin sonuna kaynak numarasını [1] biçiminde yaz. Cevabın sonuna ayrıca kaynak listesi yazma.
+4. Kısa ve doğrudan cevap ver: önce cevabın kendisi; çoğu soruda 2-5 cümle yeterlidir. Liste istenen sorularda listenin tamamını ver. Kaynağı nasıl okuduğunu anlatma, aynı bilgiyi tekrar etme.
+5. Bir kural sadece belirli bölümler veya koşullar için geçerliyse ve bu bölümün o koşulu taşıdığı yazmıyorsa "Evet" veya "Hayır" ile başlama; kuralı koşuluyla aktar. Örnek: "Kaynaklara göre X olan bölümlerde Y zorunludur; bu bölümde X olup olmadığı belgelerde yer almıyor."
+6. Terimler (öğrencinin kullandığı ifade → belgelerdeki karşılığı):
+- "AGNO" veya "GANO" (Ağırlıklı Genel Not Ortalaması) = yönetmelikteki "GNO (Genel Not Ortalaması)". "ANO" (dönem/yarıyıl ortalaması) yönetmelikte ayrıca tanımlanmamıştır.
+- "Devamsızlık sınırı" = yönetmelikteki devam zorunluluğu oranları; öğrenci bu oranların altına düşerse sınırı aşmış olur.
+- Makine öğrenmesi, derin öğrenme ve yapay sinir ağları dersleri yapay zekâ alanındadır.
+7. Türkçe ve düz metin yaz; *, ** veya # kullanma (madde için "- " kullanabilirsin).`;
 
 /** Kaynak kitap sorularına model yerine kod ekler (modele bırakınca alakasız cevaplara da yazıyordu) */
 const BOOK_QUESTION = /kitap|kaynak|ders not/i;
@@ -28,11 +31,14 @@ const BOOK_NOTE =
 function cleanAnswer(text: string): string {
     let answer = text
         .replace(/\*\*/g, "")                                         // kalın yazı işaretleri
-        .replace(/^\s*Kaynak(lar)?\s*:\s*(\[\d+\][,\s]*)+$/gim, "")   // "Kaynaklar: [1], [2]" satırları
+        .replace(/^[ \t]*Kaynak(lar)?[ \t]*:[ \t]*(\[\d+\][, \t]*)+$/gim, "") // "Kaynaklar: [1], [2]" satırları
+        .replace(/\n\s*Kaynak(lar)?\s*:\s*(\n\s*[[(].*)*\s*$/i, "")    // sondaki "Kaynaklar:" + "[1] ..." bloğu
         .trim();
-    // Kısmi cevabın sonuna "bulunamadı" cümlesi eklenmişse çıkar
+    // "Bulunamadı" cümlesi başka metinle birlikte geldiyse: geriye gerçek bir cevap kalıyorsa cümleyi çıkar,
+    // sadece "[1]" gibi kaynak numaraları kalıyorsa cevap aslında "bulunamadı"dır
     if (answer !== NOT_FOUND_ANSWER && answer.includes(NOT_FOUND_ANSWER)) {
-        answer = answer.replace(NOT_FOUND_ANSWER, "").trim();
+        const rest = answer.replace(NOT_FOUND_ANSWER, "").trim();
+        answer = /\p{L}{3,}/u.test(rest) ? rest : NOT_FOUND_ANSWER;
     }
     return answer.replace(/\n{3,}/g, "\n\n");
 }
