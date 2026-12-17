@@ -1,12 +1,13 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { crawlBologna } from "../crawler/fetchBologna.js";
-import { crawlSchedule } from "../crawler/fetchSchedule.js";
+import { crawlSchedule, type ScheduleData } from "../crawler/fetchSchedule.js";
 import { crawlSite, type CrawledDoc } from "../crawler/fetchSite.js";
 import { indexDocument, removeSourcePrefix, removeSources } from "../crawler/indexer.js";
 import { SITE_BASE } from "../crawler/sources.js";
 import { pool } from "../db/pool.js";
 import { loadRegulation } from "../ingest/regulation.js";
+import { SCHEDULE_FILE } from "../rag/schedule.js";
 
 const LEGACY_SOURCES = [
     "general-information.pdf",
@@ -51,11 +52,14 @@ try {
         .find((d) => d.source === SCHEDULE_PAGE)
         ?.files.find((f) => f.toLowerCase().endsWith(".pdf"));
     let schedule: CrawledDoc[] = [];
+    let scheduleData: ScheduleData | undefined;
     if (!pdfUrl) {
         errors.push("Ders programı: PDF bağlantısı bulunamadı");
     } else {
         try {
-            schedule = await crawlSchedule(pdfUrl, names);
+            const parsed = await crawlSchedule(pdfUrl, names);
+            schedule = parsed.docs;
+            scheduleData = parsed.data;
         } catch (err) {
             errors.push(`Ders programı: ${message(err)}`);
         }
@@ -74,6 +78,11 @@ try {
     await mkdir(OUT_DIR, { recursive: true });
     for (const doc of docs) {
         await writeFile(path.join(OUT_DIR, `${doc.source.replace(":", "_")}.md`), doc.text, "utf8");
+    }
+    // Gün/saat sorularını kodla süzmek için yapılandırılmış ders programı (sunucu bu dosyayı okur)
+    if (scheduleData) {
+        await writeFile(SCHEDULE_FILE, JSON.stringify(scheduleData, null, 2), "utf8");
+        console.log(`Ders programı verisi yazıldı: ${scheduleData.sessions.length} ders saati`);
     }
     if (bologna.skipped.length > 0) {
         console.log(

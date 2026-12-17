@@ -1,5 +1,6 @@
 import { pool } from "../db/pool.js";
 import { chatModel, embeddings } from "./models.js";
+import { scheduleContext } from "./schedule.js";
 import { CHUNKS_TABLE } from "./vectorStore.js";
 
 const TOP_K = 4;
@@ -31,6 +32,7 @@ const BOOK_NOTE =
 function cleanAnswer(text: string): string {
     let answer = text
         .replace(/\*\*/g, "")                                         // kalın yazı işaretleri
+        .replace(/[\u3400-\u9fff]+/g, "")                               // modelin araya kaçırdığı Çince karakterler
         .replace(/^[ \t]*Kaynak(lar)?[ \t]*:[ \t]*(\[\d+\][, \t]*)+$/gim, "") // "Kaynaklar: [1], [2]" satırları
         .replace(/\n\s*Kaynak(lar)?\s*:\s*(\n\s*[[(].*)*\s*$/i, "")    // sondaki "Kaynaklar:" + "[1] ..." bloğu
         .trim();
@@ -113,17 +115,23 @@ export async function answerQuestion(question: string): Promise<AnswerResult> {
     );
     const { rows } = await pool.query<Row>(HYBRID_SQL, [JSON.stringify(queryVector), question, FETCH_K]);
 
+    // Gün geçen ders programı sorusunda kod tarafından süzülmüş kesin liste en başa konur
+    const exact = scheduleContext(question);
+    const exactRow: Row[] = exact
+        ? [{ content: exact.content, metadata: { source: exact.source, title: exact.title }, distance: 0, keyword: true, score: 1 }]
+        : [];
+
     // Uzun bir belge tüm sonuçları doldurmasın: kaynak başına en fazla MAX_PER_SOURCE parça
     const perSource = new Map<string, number>();
-    const results = rows
-        .filter((row) => {
-            const key = String(row.metadata.source);
-            const count = perSource.get(key) ?? 0;
-            if (count >= MAX_PER_SOURCE) return false;
-            perSource.set(key, count + 1);
-            return true;
-        })
-        .slice(0, TOP_K);
+    const searched = rows.filter((row) => {
+        const key = String(row.metadata.source);
+        if (exact && key.startsWith(exact.source.split("#")[0] ?? exact.source)) return false;
+        const count = perSource.get(key) ?? 0;
+        if (count >= MAX_PER_SOURCE) return false;
+        perSource.set(key, count + 1);
+        return true;
+    });
+    const results = [...exactRow, ...searched].slice(0, TOP_K);
 
     const afterSearch = performance.now();
     const searchMs = Math.round(afterSearch - start);

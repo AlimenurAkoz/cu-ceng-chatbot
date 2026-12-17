@@ -226,6 +226,12 @@ function staffListDoc(names: string[]): CrawledDoc {
     };
 }
 
+/** Anlamı yanlış okunabilen bölüm başlıklarına açıklama eklenir */
+const HEADING_NOTES: Record<string, string> = {
+    // İdari Personel sayfasında eski sekreterler bu başlık altında; model onları hâlâ görevde sanıyordu
+    "Emeği Geçenler": "Emeği Geçenler (önceki personel; artık bu görevde değil)",
+};
+
 const FORMATTERS: Record<string, (sections: Section[], people: People) => string[]> = {
     "kisiler-akademik": formatPeople,
     "lisans-danisman": formatAdvisors,
@@ -249,7 +255,8 @@ async function fetchPage(page: PageSource, people: People): Promise<CrawledDoc> 
         for (const section of sections) {
             const raw = section.content_tr ?? "";
             const body = raw ? contentToText(raw) : "";
-            const heading = section.title_tr?.trim();
+            const title = section.title_tr?.trim();
+            const heading = title ? (HEADING_NOTES[title] ?? title) : undefined;
             if (heading) parts.push(`## ${heading}`);
             if (body) parts.push(body);
         }
