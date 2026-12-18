@@ -1,5 +1,6 @@
 import { pool } from "../db/pool.js";
 import { chatModel, embeddings } from "./models.js";
+import { CALENDAR_URL } from "../crawler/fetchCalendar.js";
 import { scheduleContext } from "./schedule.js";
 import { CHUNKS_TABLE } from "./vectorStore.js";
 
@@ -22,6 +23,34 @@ Kurallar:
 - "Devamsızlık sınırı" = yönetmelikteki devam zorunluluğu oranları; öğrenci bu oranların altına düşerse sınırı aşmış olur.
 - Makine öğrenmesi, derin öğrenme ve yapay sinir ağları dersleri yapay zekâ alanındadır.
 7. Türkçe ve düz metin yaz; *, ** veya # kullanma (madde için "- " kullanabilirsin).`;
+
+/** Tarih soran kelimeler ve akademik takvimdeki olaylar: ikisi birlikte geçerse soru takvim sorusudur */
+const DATE_INTENT = /ne zaman|tarih|hangi gün|kaçında|bitti mi|başl[ıa]|bit(iyor|er|ecek)|takvim/;
+const CALENDAR_EVENT = /kay[ıi]t|kayd|final|bütünleme|sınav|sonuç|muafiyet|tek ders|ek sınav|danışman onay|dönem|derslere|dersler|tatil|yarıyıl/;
+/** Hazırlık / İngilizce soruları Yabancı Diller Yüksekokulu takvimini, diğerleri Mühendislik Fakültesi takvimini kullanır */
+const LANGUAGE_SCHOOL = /hazırlık|muafiyet|ingilizce|yabancı dil/;
+
+/**
+ * Takvim sorusunda ilgili takvim belgeleri doğrudan en başa konur.
+ * (Aynı kelimeler yönetmelikte de geçtiği için aramada yönetmelik maddeleri takvimi geride bırakıyordu.)
+ */
+async function calendarRows(question: string): Promise<Row[]> {
+    const q = question.toLocaleLowerCase("tr");
+    if (!DATE_INTENT.test(q) || !CALENDAR_EVENT.test(q)) return [];
+    const { rows } = await pool.query<Pick<Row, "content" | "metadata">>(
+        `SELECT content, metadata FROM ${CHUNKS_TABLE} WHERE starts_with(metadata->>'source', $1) ORDER BY metadata->>'source'`,
+        [CALENDAR_URL],
+    );
+    const wantLanguage = LANGUAGE_SCHOOL.test(q);
+    return rows
+        .filter((r) => r.metadata.source.includes("yabanc") === wantLanguage)
+        .map((r) => ({ ...r, distance: 0, keyword: true, score: 1 }));
+}
+
+/** "Ders kaydı bitti mi?" gibi sorular için modele bugünün tarihi verilir (Türkiye saati) */
+const today = () =>
+    new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", year: "numeric", weekday: "long", timeZone: "Europe/Istanbul" })
+        .format(new Date());
 
 /** Kaynak kitap sorularına model yerine kod ekler (modele bırakınca alakasız cevaplara da yazıyordu) */
 const BOOK_QUESTION = /kitap|kaynak|ders not/i;
@@ -120,18 +149,22 @@ export async function answerQuestion(question: string): Promise<AnswerResult> {
     const exactRow: Row[] = exact
         ? [{ content: exact.content, metadata: { source: exact.source, title: exact.title }, distance: 0, keyword: true, score: 1 }]
         : [];
+    // Takvim sorusunda takvim belgeleri de en başa
+    const calendar = exact ? [] : await calendarRows(question);
 
     // Uzun bir belge tüm sonuçları doldurmasın: kaynak başına en fazla MAX_PER_SOURCE parça
     const perSource = new Map<string, number>();
     const searched = rows.filter((row) => {
         const key = String(row.metadata.source);
+        // Süzülmüş liste varsa ders programındaki diğer belgeler (gün ve ders belgeleri) modeli karıştırmasın
         if (exact && key.startsWith(exact.source.split("#")[0] ?? exact.source)) return false;
+        if (calendar.length > 0 && key.startsWith(CALENDAR_URL)) return false; // zaten en başta
         const count = perSource.get(key) ?? 0;
         if (count >= MAX_PER_SOURCE) return false;
         perSource.set(key, count + 1);
         return true;
     });
-    const results = [...exactRow, ...searched].slice(0, TOP_K);
+    const results = [...exactRow, ...calendar, ...searched].slice(0, TOP_K);
 
     const afterSearch = performance.now();
     const searchMs = Math.round(afterSearch - start);
@@ -157,7 +190,7 @@ export async function answerQuestion(question: string): Promise<AnswerResult> {
 
     const reply = await chatModel.invoke([
         ["system", SYSTEM_PROMPT],
-        ["human", `Kaynaklar:\n\n${context}\n\n---\n\nSoru: ${question}`],
+        ["human", `Bugünün tarihi: ${today()}\n\nKaynaklar:\n\n${context}\n\n---\n\nSoru: ${question}`],
     ]);
     const answerMs = Math.round(performance.now() - afterSearch);
     let answer = cleanAnswer(reply.text);

@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { crawlBologna } from "../crawler/fetchBologna.js";
+import { CALENDAR_URL, crawlCalendar } from "../crawler/fetchCalendar.js";
 import { crawlSchedule, type ScheduleData } from "../crawler/fetchSchedule.js";
 import { crawlSite, type CrawledDoc } from "../crawler/fetchSite.js";
 import { indexDocument, removeSourcePrefix, removeSources } from "../crawler/indexer.js";
@@ -73,7 +74,15 @@ try {
         errors.push(`Yönetmelik: ${message(err)}`);
     }
 
-    const docs = [...site.docs, ...bologna.docs, ...schedule, ...regulation];
+    console.log("Akademik takvim taranıyor...");
+    let calendar: CrawledDoc[] = [];
+    try {
+        calendar = await crawlCalendar();
+    } catch (err) {
+        errors.push(`Akademik takvim: ${message(err)}`);
+    }
+
+    const docs = [...site.docs, ...bologna.docs, ...schedule, ...regulation, ...calendar];
 
     await mkdir(OUT_DIR, { recursive: true });
     for (const doc of docs) {
@@ -92,7 +101,7 @@ try {
     if (dryRun) {
         console.log(
             `Deneme modu: bölüm sitesinden ${site.docs.length}, Bologna'dan ${bologna.docs.length}, ` +
-                `ders programından ${schedule.length}, yönetmelikten ${regulation.length} belge dosyaya yazıldı, ` +
+                `ders programından ${schedule.length}, yönetmelikten ${regulation.length}, takvimden ${calendar.length} belge dosyaya yazıldı, ` +
                 "veritabanına dokunulmadı.",
         );
     } else {
@@ -102,6 +111,11 @@ try {
         if (schedule.length > 0) {
             const old = await removeSourcePrefix(SCHEDULE_PREFIX);
             console.log(`Eski ders programından silinen parça: ${old}`);
+        }
+        // Yeni öğretim yılında dönem adları değişir: takvim okunduysa eskilerini sil
+        if (calendar.length > 0) {
+            const old = await removeSourcePrefix(CALENDAR_URL);
+            console.log(`Eski akademik takvimden silinen parça: ${old}`);
         }
 
         const results: { belge: string; parça: number }[] = [];
