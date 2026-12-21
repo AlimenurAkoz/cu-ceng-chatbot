@@ -13,4 +13,5 @@ Desktop.ini
 .DS_Store
 
 # Crawler / elle indirilen belgeler -> şimdilik git'e girmeyecek
-data/kod-paketi.md
+data/
+kod-paketi.md
