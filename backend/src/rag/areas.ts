@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { fold, pickTopic } from "./topics.js";
 
 /** npm run crawl bu dosyayı yazar; sunucu ilk ihtiyaçta okur */
 export const AREAS_FILE = resolve(import.meta.dirname, "../../../data/crawled/hoca-alanlari.json");
@@ -12,38 +13,9 @@ export interface StaffAreas {
     areas: Record<string, string>; // "Araştırma alanları" → "Yapay Zeka, Doğal Dil İşlemesi, ..."
 }
 
-/** Türkçe harfleri ve şapkaları sadeleştirir: "Yapay Zekâ" → "yapay zeka" */
-const fold = (s: string) =>
-    s.toLocaleLowerCase("tr").normalize("NFD").replace(/\p{M}/gu, "").replace(/ı/g, "i");
-
 /** Soru "alan" sorusu mu: alan/çalışma kelimesi + kişi soran kelime birlikte geçmeli */
 const INTENT = /alan|calis|arastir|uzman|ilgilen/;
 const WHO = /hoca|kim|ogretim|akademisyen|danisman/;
-
-/**
- * Öğrencinin kullandığı ifade → AVESİS'teki alan adlarında aranacak ifade.
- * Yapay zekâ geniş tutulur: makine öğrenmesi, örüntü tanıma, doğal dil işleme vb. de yapay zekâ alanındadır.
- */
-const TOPICS: { name: string; question: RegExp; area: RegExp }[] = [
-    {
-        name: "Yapay zekâ",
-        question: /yapay zek|(?<![a-z])(yz|ai)(?![a-z])/,
-        area: /yapay zek|makine ogren|bilgisayar(da)? ogren|derin ogren|(?<![a-z])oruntu|sinir(sel)? ag|dogal dil|bilgisayarla gorme|bulanik|evrimsel|zeki sistem|uzman sistem/,
-    },
-    { name: "Makine öğrenmesi", question: /makine ogren|machine learning/, area: /makine ogren|bilgisayar(da)? ogren|(?<![a-z])oruntu/ },
-    { name: "Derin öğrenme", question: /derin ogren|deep learning/, area: /derin ogren|sinir(sel)? ag/ },
-    { name: "Yapay sinir ağları", question: /sinir(sel)? ag/, area: /sinir(sel)? ag|derin ogren/ },
-    { name: "Doğal dil işleme", question: /dogal dil|(?<![a-z])nlp(?![a-z])|metin madenc/, area: /dogal dil|metin/ },
-    { name: "Veri madenciliği / veri bilimi", question: /veri madenc|veri bilim|buyuk veri/, area: /veri madenc|veri bilim|buyuk veri|veri analiz/ },
-    { name: "Görüntü işleme", question: /goruntu|bilgisayarli goru|bilgisayarla gorme/, area: /goruntu|bilgisayarli goru|bilgisayarla gorme/ },
-    { name: "Siber güvenlik", question: /guvenlik|siber|kript|sifrele/, area: /guvenl|kript|sifre|bilgi gizle/ },
-    { name: "Bilgisayar ağları", question: /(?<![a-z])ag(lar|larda|lari)?(?![a-z])|network/, area: /bilgisayar ag|ag teknoloj|ag guvenl|kablosuz/ },
-    { name: "Biyoinformatik", question: /biyo ?[ei]nformatik/, area: /biyo ?[ei]nformatik/ },
-    { name: "Veritabanı", question: /veri ?taban|database|sql/, area: /veri ?taban/ },
-    { name: "Yazılım mühendisliği", question: /yazilim/, area: /yazilim/ },
-    { name: "Gömülü sistemler / IoT", question: /gomulu|nesnelerin internet|(?<![a-z])iot(?![a-z])/, area: /gomulu|nesnelerin internet|mikro/ },
-    { name: "Optimizasyon", question: /optimizasyon|eniyileme|sezgisel/, area: /optimizasyon|eniyileme|sezgisel/ },
-];
 
 /** Genel eşleştirmede alan adı sayılmayacak soru kelimeleri */
 const STOP = /^(alan|calis|arastir|ilgilen|uzman|hoca|kim|hangi|olan|var|bolum|ogretim|akademisyen|danisman|konu|uzerine|yapan|bilgisayar|muhendis|ders|neler|nedir|kimler|mevcut|acaba|icin|olarak|yapmak|kime|hangisi|veren)/;
@@ -94,16 +66,12 @@ export function areaAnswer(question: string): AreaAnswer | undefined {
 
     // 1) Bilinen konu (eş anlamlılarla); 2) bilinmiyorsa sorudaki kelimeler aynı alan adında birlikte geçmeli.
     // Ekleri atmak için kelimenin ilk 5 harfi aranır: "robotik" → "robot"
-    // Birden fazla konu geçerse ("görüntü işleme alanındaki yapay zekâ ..." gibi, soru yeniden yazılırken önceki konu
-    // eklenebiliyor): geniş "Yapay zekâ" yerine daha özel konu, o da birden fazlaysa soruda önce geçen seçilir
-    const found = TOPICS.map((t) => ({ t, at: q.search(t.question) })).filter((x) => x.at >= 0);
-    const specific = found.filter((x) => x.t.name !== "Yapay zekâ");
-    const topic = (specific.length > 0 ? specific : found).sort((a, b) => a.at - b.at)[0]?.t;
+    const topic = pickTopic(q, "area");
     const words = q.split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !STOP.test(w));
     const stems = words.map((w) => w.slice(0, 5));
     const matches = (item: string) => {
         const f = fold(item);
-        return topic ? topic.area.test(f) : stems.length > 0 && stems.every((w) => f.includes(w));
+        return topic?.area ? topic.area.test(f) : stems.length > 0 && stems.every((w) => f.includes(w));
     };
     const indexSource = [{ source: AREA_INDEX_URL, title: "Bölüm Hocalarının Araştırma Alanları (AVESİS)" }];
 

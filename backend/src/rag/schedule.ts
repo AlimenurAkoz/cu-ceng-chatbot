@@ -33,7 +33,7 @@ export interface ExactContext {
 }
 
 let cache: ScheduleData | null | undefined;
-function loadSchedule(): ScheduleData | undefined {
+export function loadSchedule(): ScheduleData | undefined {
     if (cache === undefined) {
         cache = existsSync(SCHEDULE_FILE) ? (JSON.parse(readFileSync(SCHEDULE_FILE, "utf8")) as ScheduleData) : null;
     }

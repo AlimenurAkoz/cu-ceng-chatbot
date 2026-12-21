@@ -2,6 +2,7 @@ import { pool } from "../db/pool.js";
 import { chatModel, embeddings } from "./models.js";
 import { CALENDAR_URL } from "../crawler/fetchCalendar.js";
 import { areaAnswer } from "./areas.js";
+import { courseAnswer } from "./courses.js";
 import { scheduleContext } from "./schedule.js";
 import { CHUNKS_TABLE } from "./vectorStore.js";
 
@@ -140,8 +141,9 @@ export interface AnswerResult {
 export async function answerQuestion(question: string): Promise<AnswerResult> {
     const start = performance.now();
 
-    // "X alanında çalışan hocalar kimler?": cevabı kod yazar, arama ve model atlanır (ders programı soruları hariç)
-    const direct = scheduleContext(question) ? undefined : areaAnswer(question);
+    // "X alanında çalışan hocalar kimler?" ve "X dersleri hangileri?": cevabı kod yazar, arama ve model atlanır
+    // (gün geçen ders programı soruları hariç)
+    const direct = scheduleContext(question) ? undefined : (areaAnswer(question) ?? courseAnswer(question));
     if (direct) {
         return {
             answer: direct.answer,

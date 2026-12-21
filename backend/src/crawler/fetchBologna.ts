@@ -32,6 +32,19 @@ interface Semester {
     totalEcts: string;
 }
 
+/** "Konuya göre ders" sorularını kodla süzmek için ders kataloğu (data/crawled/dersler.json) */
+export interface CourseInfo {
+    code: string;
+    name: string;
+    semester: number;
+    type: string;                // Zorunlu / Seçmeli
+    ects: string;
+    group: string | undefined;   // dersin bulunduğu seçmeli grup
+    url: string;                 // Bologna ders sayfası (bulunamazsa yarıyıl planı)
+    aim: string;                 // Dersin amacı
+    content: string;             // Dersin içeriği
+}
+
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 const textOf = ($: CheerioAPI, selector: string) => clean($(selector).first().text());
 
@@ -293,8 +306,14 @@ async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
     }
 }
 
-export async function crawlBologna(): Promise<{ docs: CrawledDoc[]; errors: string[]; skipped: string[] }> {
+export async function crawlBologna(): Promise<{
+    docs: CrawledDoc[];
+    errors: string[];
+    skipped: string[];
+    catalog: CourseInfo[];
+}> {
     const docs: CrawledDoc[] = [];
+    const catalog: CourseInfo[] = [];
     const errors: string[] = [];
     const skipped: string[] = [];
 
@@ -311,18 +330,39 @@ export async function crawlBologna(): Promise<{ docs: CrawledDoc[]; errors: stri
         const fields = formFields($list);
         const courses = semesters.flatMap((s) =>
             s.items
-                .flatMap((item) => (item.kind === "group" ? item.courses : [item]))
-                .map((course) => ({ course, semesterNo: s.no })),
+                .flatMap((item): { course: Course; group: string | undefined }[] =>
+                    item.kind === "group"
+                        ? item.courses.map((course) => ({ course, group: item.name }))
+                        : [{ course: item, group: undefined }],
+                )
+                .map((x) => ({ ...x, semesterNo: s.no })),
         );
 
-        for (const { course, semesterNo } of courses) {
+        for (const { course, group, semesterNo } of courses) {
+            // Bilgi paketi boş ya da okunamayan dersler de katalogda yer alır (ders planındaki bilgileriyle)
+            const entry: CourseInfo = {
+                code: course.code,
+                name: course.name,
+                semester: semesterNo,
+                type: course.type,
+                ects: course.ects,
+                group,
+                url: `${COURSES_URL}#yariyil-${semesterNo}`,
+                aim: "",
+                content: "",
+            };
+            catalog.push(entry);
             const target = course.target;
             if (!target) continue;
             try {
                 const id = await withRetry(() => resolveCourseId(fields, target, cookie));
                 await sleep(REQUEST_DELAY_MS);
                 const html = await withRetry(() => getHtml(courseUrl(id)));
-                const doc = courseDoc(load(html), course, semesterNo, id);
+                const $ = load(html);
+                const doc = courseDoc($, course, semesterNo, id);
+                entry.url = courseUrl(id);
+                entry.aim = fieldLines($, "#dlDers_AMACLabel_0").join(" ");
+                entry.content = fieldLines($, "#dlDers_ICERIKLabel_0").join(" ");
                 if (doc) docs.push(doc);
                 else skipped.push(course.code);
             } catch (err) {
@@ -343,5 +383,5 @@ export async function crawlBologna(): Promise<{ docs: CrawledDoc[]; errors: stri
         await sleep(REQUEST_DELAY_MS);
     }
 
-    return { docs, errors, skipped };
+    return { docs, errors, skipped, catalog };
 }

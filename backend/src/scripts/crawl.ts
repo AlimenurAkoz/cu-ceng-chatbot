@@ -11,6 +11,7 @@ import { staffCardDocs } from "../crawler/staffCards.js";
 import { pool } from "../db/pool.js";
 import { loadRegulation } from "../ingest/regulation.js";
 import { AREAS_FILE, type StaffAreas } from "../rag/areas.js";
+import { COURSES_FILE } from "../rag/courses.js";
 import { SCHEDULE_FILE } from "../rag/schedule.js";
 
 const LEGACY_SOURCES = [
@@ -114,6 +115,12 @@ try {
         const areas: StaffAreas[] = avesis.infos.map((i) => ({ name: i.name, link: i.link, areas: Object.fromEntries(i.areas) }));
         await writeFile(AREAS_FILE, JSON.stringify(areas, null, 2), "utf8");
         console.log(`Hoca alanları verisi yazıldı: ${areas.length} hoca`);
+    }
+    // "X dersleri hangileri?" sorularını kodla süzmek için ders kataloğu (sunucu bu dosyayı okur)
+    if (bologna.catalog.length > 0) {
+        await writeFile(COURSES_FILE, JSON.stringify(bologna.catalog, null, 2), "utf8");
+        const withContent = bologna.catalog.filter((c) => c.aim || c.content).length;
+        console.log(`Ders kataloğu yazıldı: ${bologna.catalog.length} ders (${withContent} dersin amacı/içeriği var)`);
     }
     if (bologna.skipped.length > 0) {
         console.log(
