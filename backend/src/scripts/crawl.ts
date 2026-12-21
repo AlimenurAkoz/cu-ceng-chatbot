@@ -1,13 +1,16 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { crawlBologna } from "../crawler/fetchBologna.js";
+import { areaIndexDoc, crawlAvesis } from "../crawler/fetchAvesis.js";
 import { CALENDAR_URL, crawlCalendar } from "../crawler/fetchCalendar.js";
 import { crawlSchedule, type ScheduleData } from "../crawler/fetchSchedule.js";
 import { crawlSite, type CrawledDoc } from "../crawler/fetchSite.js";
 import { indexDocument, removeSourcePrefix, removeSources } from "../crawler/indexer.js";
 import { SITE_BASE } from "../crawler/sources.js";
+import { staffCardDocs } from "../crawler/staffCards.js";
 import { pool } from "../db/pool.js";
 import { loadRegulation } from "../ingest/regulation.js";
+import { AREAS_FILE, type StaffAreas } from "../rag/areas.js";
 import { SCHEDULE_FILE } from "../rag/schedule.js";
 
 const LEGACY_SOURCES = [
@@ -20,6 +23,10 @@ const LEGACY_SOURCES = [
 
 /** Yönetmelik PDF'i elle indirilir; tarama sırasında madde madde indekslenir */
 const REGULATION_FILE = path.resolve("..", "data", "raw", "exam-regulations.pdf");
+
+/** Hoca kartları ve alan listesi AVESİS adresiyle kaydedilir; yeni taramada eskileri bu önekle silinir */
+const AVESIS_PREFIX = "https://avesis.cumhuriyet.edu.tr/";
+const STAFF_PAGE = new URL("/kisiler/akademik", SITE_BASE).href;
 
 /** Ders programı PDF bağlantısının bulunduğu bölüm sayfası */
 const SCHEDULE_PAGE = "ceng:lisans-ders-programi";
@@ -82,7 +89,16 @@ try {
         errors.push(`Akademik takvim: ${message(err)}`);
     }
 
-    const docs = [...site.docs, ...bologna.docs, ...schedule, ...regulation, ...calendar];
+    console.log(`AVESİS profilleri taranıyor (${site.staff.filter((p) => p.link).length} hoca)...`);
+    const avesis = await crawlAvesis(
+        site.staff.flatMap((p) => (p.link ? [{ name: p.name, link: p.link }] : [])),
+    );
+    errors.push(...avesis.errors);
+    // Hoca kartı: iletişim + oda (bölüm sitesi) + araştırma alanları (AVESİS) + bu dönemki dersler (ders programı)
+    const cards = site.staff.length > 0 ? staffCardDocs(site.staff, avesis.infos, scheduleData, STAFF_PAGE) : [];
+    if (avesis.infos.length > 0) cards.push(areaIndexDoc(avesis.infos));
+
+    const docs = [...site.docs, ...bologna.docs, ...schedule, ...regulation, ...calendar, ...cards];
 
     await mkdir(OUT_DIR, { recursive: true });
     for (const doc of docs) {
@@ -93,6 +109,12 @@ try {
         await writeFile(SCHEDULE_FILE, JSON.stringify(scheduleData, null, 2), "utf8");
         console.log(`Ders programı verisi yazıldı: ${scheduleData.sessions.length} ders saati`);
     }
+    // "X alanında çalışan hocalar" sorularını kodla süzmek için hocaların alanları (sunucu bu dosyayı okur)
+    if (avesis.infos.length > 0) {
+        const areas: StaffAreas[] = avesis.infos.map((i) => ({ name: i.name, link: i.link, areas: Object.fromEntries(i.areas) }));
+        await writeFile(AREAS_FILE, JSON.stringify(areas, null, 2), "utf8");
+        console.log(`Hoca alanları verisi yazıldı: ${areas.length} hoca`);
+    }
     if (bologna.skipped.length > 0) {
         console.log(
             `Bilgi paketi boş olduğu için atlanan dersler (${bologna.skipped.length}): ${bologna.skipped.join(", ")}`,
@@ -101,7 +123,8 @@ try {
     if (dryRun) {
         console.log(
             `Deneme modu: bölüm sitesinden ${site.docs.length}, Bologna'dan ${bologna.docs.length}, ` +
-                `ders programından ${schedule.length}, yönetmelikten ${regulation.length}, takvimden ${calendar.length} belge dosyaya yazıldı, ` +
+                `ders programından ${schedule.length}, yönetmelikten ${regulation.length}, takvimden ${calendar.length}, ` +
+                `hoca kartlarından ${cards.length} belge dosyaya yazıldı, ` +
                 "veritabanına dokunulmadı.",
         );
     } else {
@@ -111,6 +134,11 @@ try {
         if (schedule.length > 0) {
             const old = await removeSourcePrefix(SCHEDULE_PREFIX);
             console.log(`Eski ders programından silinen parça: ${old}`);
+        }
+        // Ayrılan hocaların kartları kalmasın: AVESİS okunduysa eski kartları sil
+        if (avesis.infos.length > 0) {
+            const old = await removeSourcePrefix(AVESIS_PREFIX);
+            console.log(`Eski hoca kartlarından silinen parça: ${old}`);
         }
         // Yeni öğretim yılında dönem adları değişir: takvim okunduysa eskilerini sil
         if (calendar.length > 0) {

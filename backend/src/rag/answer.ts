@@ -1,6 +1,7 @@
 import { pool } from "../db/pool.js";
 import { chatModel, embeddings } from "./models.js";
 import { CALENDAR_URL } from "../crawler/fetchCalendar.js";
+import { areaAnswer } from "./areas.js";
 import { scheduleContext } from "./schedule.js";
 import { CHUNKS_TABLE } from "./vectorStore.js";
 
@@ -138,6 +139,18 @@ export interface AnswerResult {
 
 export async function answerQuestion(question: string): Promise<AnswerResult> {
     const start = performance.now();
+
+    // "X alanında çalışan hocalar kimler?": cevabı kod yazar, arama ve model atlanır (ders programı soruları hariç)
+    const direct = scheduleContext(question) ? undefined : areaAnswer(question);
+    if (direct) {
+        return {
+            answer: direct.answer,
+            notFound: false,
+            sources: direct.sources.map((s) => ({ ...s, distance: 0 })),
+            searchMs: Math.round(performance.now() - start),
+            answerMs: 0,
+        };
+    }
 
     const queryVector = await embeddings.embedQuery(
         `Instruct: ${QUERY_INSTRUCTION}\nQuery:${question}`,

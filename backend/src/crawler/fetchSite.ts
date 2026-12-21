@@ -42,9 +42,19 @@ interface PrereqCourse {
 }
 
 /** Akademik Personel sayfasından doldurulur: soyad (aksansız, küçük harf) → güncel unvanlı ad ve sıralı tam liste */
+/** Hoca kartı için bölüm sitesindeki personel bilgisi */
+export interface StaffInfo {
+    name: string;
+    link: string | undefined;   // AVESİS profili
+    mail: string | undefined;
+    tel: string | undefined;
+    office: string | undefined;
+}
+
 interface People {
     bySurname: Map<string, string>;
     names: string[];
+    staff: StaffInfo[];
 }
 
 const SKIP_KEYS = new Set(["id", "icon", "image", "image_url", "color", "sort_order", "order"]);
@@ -152,6 +162,13 @@ function formatPeople(sections: Section[], people: People): string[] {
             if (!name) continue;
             people.bySurname.set(surname(name), name);
             people.names.push(name);
+            people.staff.push({
+                name,
+                link: p.link?.trim() || undefined,
+                mail: p.mail?.trim() || undefined,
+                tel: p.tel?.trim() || undefined,
+                office: p.office?.trim() || undefined,
+            });
             const degree = p.degree?.trim();
             const lines = [
                 p.mail?.trim() && `E-posta: ${p.mail.trim()}`,
@@ -307,11 +324,11 @@ async function fetchForms(): Promise<CrawledDoc> {
     };
 }
 
-export async function crawlSite(): Promise<{ docs: CrawledDoc[]; errors: string[] }> {
+export async function crawlSite(): Promise<{ docs: CrawledDoc[]; errors: string[]; staff: StaffInfo[] }> {
     const docs: CrawledDoc[] = [];
     const errors: string[] = [];
     // PAGES sırasında Akademik Personel, Danışman sayfasından önce gelmeli (güncel unvanlar için)
-    const people: People = { bySurname: new Map(), names: [] };
+    const people: People = { bySurname: new Map(), names: [], staff: [] };
 
     for (const page of PAGES) {
         try {
@@ -329,5 +346,5 @@ export async function crawlSite(): Promise<{ docs: CrawledDoc[]; errors: string[
         errors.push(err instanceof Error ? err.message : String(err));
     }
 
-    return { docs, errors };
+    return { docs, errors, staff: people.staff };
 }
