@@ -5,6 +5,7 @@ import { areaIndexDoc, crawlAvesis } from "../crawler/fetchAvesis.js";
 import { CALENDAR_URL, crawlCalendar } from "../crawler/fetchCalendar.js";
 import { crawlSchedule, type ScheduleData } from "../crawler/fetchSchedule.js";
 import { crawlSite, type CrawledDoc } from "../crawler/fetchSite.js";
+import { locationDocs } from "../crawler/locations.js";
 import { indexDocument, removeSourcePrefix, removeSources } from "../crawler/indexer.js";
 import { SITE_BASE } from "../crawler/sources.js";
 import { staffCardDocs } from "../crawler/staffCards.js";
@@ -99,8 +100,10 @@ try {
     // Hoca kartı: iletişim + oda (bölüm sitesi) + araştırma alanları (AVESİS) + bu dönemki dersler (ders programı)
     const cards = site.staff.length > 0 ? staffCardDocs(site.staff, avesis.infos, scheduleData, STAFF_PAGE) : [];
     if (avesis.infos.length > 0) cards.push(areaIndexDoc(avesis.infos));
+    // Bina/kat bilgileri: Fakülte Lab. (fakülte sayfası) ve bölümden alınan derslik, laboratuvar, ofis konumları
+    const locations = locationDocs(site.staff);
 
-    const docs = [...site.docs, ...bologna.docs, ...schedule, ...regulation, ...calendar, ...cards];
+    const docs = [...site.docs, ...bologna.docs, ...schedule, ...regulation, ...calendar, ...cards, ...locations];
 
     await mkdir(OUT_DIR, { recursive: true });
     for (const doc of docs) {
@@ -139,7 +142,7 @@ try {
         console.log(
             `Deneme modu: bölüm sitesinden ${site.docs.length}, Bologna'dan ${bologna.docs.length}, ` +
                 `ders programından ${schedule.length}, yönetmelikten ${regulation.length}, takvimden ${calendar.length}, ` +
-                `hoca kartlarından ${cards.length} belge dosyaya yazıldı, ` +
+                `hoca kartlarından ${cards.length}, konum bilgisinden ${locations.length} belge dosyaya yazıldı, ` +
                 "veritabanına dokunulmadı.",
         );
     } else {

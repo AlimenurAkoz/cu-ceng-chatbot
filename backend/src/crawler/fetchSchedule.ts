@@ -1,5 +1,6 @@
 import { PDFParse } from "pdf-parse";
 import type { CrawledDoc } from "./fetchSite.js";
+import { describeRoom } from "./locations.js";
 import { USER_AGENT } from "./sources.js";
 
 const DAYS = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
@@ -87,21 +88,23 @@ export function parseSchedule(
         for (const { row } of table) {
             const [, code, rawName = "", instructor, mode, day = "", time = "", room = ""] = row;
             const key = code ?? slug(rawName);
+            // Yazım hataları düzeltilir, konum eklenir: "Bilgisyar 3" → "Bilgisayar 3 dersliği (B blok, 3. kat)"
+            const place = describeRoom(room);
             const course = courses.get(key) ?? {
                 code,
                 name: (code && names.get(code)) || rawName.replace(/\s*\(?ŞUBE \d+\)?/u, ""),
                 sessions: [],
             };
-            course.sessions.push({ rawName, instructor, mode, day, time, room: room.trim(), group });
+            course.sessions.push({ rawName, instructor, mode, day, time, room: place, group });
             courses.set(key, course);
 
             const label = course.code ? `${course.code} ${course.name}` : course.name;
             const who = instructor ?? mode ?? "sorumlu belirtilmemiş";
             const list = byDay.get(day) ?? [];
-            list.push({ time, line: `- ${time} · ${label} (${group}) · ${who} · derslik: ${room.trim()}` });
+            list.push({ time, line: `- ${time} · ${label} (${group}) · ${who} · derslik: ${place}` });
             byDay.set(day, list);
             const [start = "", end = ""] = time.split("-");
-            sessions.push({ day, start, end, course: label, year, shift, who, room: room.trim() });
+            sessions.push({ day, start, end, course: label, year, shift, who, room: place });
         }
     }
 

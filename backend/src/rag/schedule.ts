@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import type { ScheduleData, ScheduleSession } from "../crawler/fetchSchedule.js";
 import { JsonFile } from "./jsonFile.js";
+import { fold } from "./topics.js";
 
 /** npm run crawl bu dosyayı yazar; sunucu ilk ihtiyaçta okur */
 export const SCHEDULE_FILE = resolve(import.meta.dirname, "../../../data/crawled/ders-programi.json");
@@ -90,11 +91,36 @@ export function filterSessions(sessions: ScheduleSession[], q: ScheduleQuery): S
         .toSorted((a, b) => a.start.localeCompare(b.start) || (a.year ?? 9) - (b.year ?? 9));
 }
 
+const PLACE_INTENT = /nerede|nerde|hangi (derslik|sinif|salon|kat|bina|lab)|derslig/;
+
+/** "Veri Yapıları dersi nerede?" gibi gün geçmeyen yer sorularında dersin bütün saatlerini ve dersliklerini verir */
+function courseContext(question: string, data: ScheduleData): ExactContext | undefined {
+    const q = fold(question);
+    if (!PLACE_INTENT.test(q)) return undefined;
+    const code = q.match(/(?<![a-z])([a-z]{2,4})\s?(\d{3,4}s?)(?![a-z0-9])/);
+    const wanted = code ? `${code[1]}${code[2]}` : undefined;
+    const matches = data.sessions.filter((s) => {
+        const [first = "", ...rest] = s.course.split(" ");
+        const name = fold(rest.join(" "));
+        return wanted ? fold(first) === wanted : name.length >= 5 && q.includes(name);
+    });
+    if (matches.length === 0) return undefined;
+
+    const course = matches[0]?.course ?? "";
+    const title = `${course} dersinin saatleri ve derslikleri - ${data.semester} yarıyılı ders programı`;
+    const lines = matches
+        .toSorted((a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || a.start.localeCompare(b.start))
+        .map((s) => `- ${s.day} ${s.start}-${s.end} (${s.year ?? "?"}. sınıf, ${s.shift ?? "?"}. öğretim) · ${s.who} · derslik: ${s.room}`);
+    const content = [`# ${title}`, `${course} dersi ders programına göre şu saatlerde ve dersliklerde yapılır:\n${lines.join("\n")}`].join("\n\n");
+    return { source: `${data.pdfUrl}#ders-${encodeURIComponent(fold(course).replace(/[^a-z0-9]+/g, "-"))}`, title, content };
+}
+
 /** Gün içeren ders programı sorusu için kesin, süzülmüş bir bağlam üretir. Uygun değilse undefined. */
 export function scheduleContext(question: string): ExactContext | undefined {
     const data = loadSchedule();
+    if (!data) return undefined;
     const q = parseScheduleQuery(question);
-    if (!data || !q) return undefined;
+    if (!q) return courseContext(question, data);
 
     const matches = filterSessions(data.sessions, q);
     const parts = [

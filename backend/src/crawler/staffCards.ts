@@ -1,6 +1,7 @@
 import type { AvesisInfo } from "./fetchAvesis.js";
 import type { ScheduleData, ScheduleSession } from "./fetchSchedule.js";
 import type { CrawledDoc, StaffInfo } from "./fetchSite.js";
+import { describeOffice } from "./locations.js";
 
 /**
  * Hoca kartı: bir hocanın bilgileri tek belgede toplanır.
@@ -53,7 +54,7 @@ export function staffCardDocs(
         const contact = [
             person.mail && `E-posta: ${person.mail}`,
             person.tel && `Telefon: ${person.tel}`,
-            person.office && `Ofis (oda): ${person.office}`,
+            person.office && `Ofis (oda): ${describeOffice(person.office)}`,
         ].filter(Boolean);
         const areas = info ? [...info.areas].map(([k, v]) => `- ${k}: ${v}`) : [];
         const metrics = info?.metrics.map(([k, v]) => `${k}: ${v}`).join("; ");

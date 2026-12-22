@@ -1,12 +1,12 @@
 export const BOLOGNA_BASE = "https://obs.cumhuriyet.edu.tr/oibs/bologna/";
 
-/** Bologna sistemindeki program kimliği: Bilgisayar Mühendisliği (örgün öğretim) */
+//Bologna sistemindeki program kimliği
 export const PROGRAM_UNIT_ID = 123;
 export const PROGRAM_NAME = "Bilgisayar Mühendisliği";
 
 export interface GeneralPage {
-    id: number;     // dynConPage.aspx?curPageId={id}
-    title: string;  // Belgenin başına yazılacak bağlam başlığı
+    id: number; 
+    title: string;  
 }
 
 // Öğrenciyi ilgilendiren, gerçek içerik barındıran genel sayfalar
