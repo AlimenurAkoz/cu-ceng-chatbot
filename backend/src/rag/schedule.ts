@@ -1,6 +1,6 @@
-import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { ScheduleData, ScheduleSession } from "../crawler/fetchSchedule.js";
+import { JsonFile } from "./jsonFile.js";
 
 /** npm run crawl bu dosyayı yazar; sunucu ilk ihtiyaçta okur */
 export const SCHEDULE_FILE = resolve(import.meta.dirname, "../../../data/crawled/ders-programi.json");
@@ -32,13 +32,8 @@ export interface ExactContext {
     content: string;
 }
 
-let cache: ScheduleData | null | undefined;
-export function loadSchedule(): ScheduleData | undefined {
-    if (cache === undefined) {
-        cache = existsSync(SCHEDULE_FILE) ? (JSON.parse(readFileSync(SCHEDULE_FILE, "utf8")) as ScheduleData) : null;
-    }
-    return cache ?? undefined;
-}
+const scheduleFile = new JsonFile<ScheduleData>(SCHEDULE_FILE);
+export const loadSchedule = () => scheduleFile.get();
 
 const toMinute = (hhmm: string) => {
     const [h = "0", m = "0"] = hhmm.split(":");
@@ -126,5 +121,5 @@ export function scheduleContext(question: string): ExactContext | undefined {
 
 /** Testler için önbelleği değiştirmeye izin verir */
 export function setScheduleForTest(data: ScheduleData | null): void {
-    cache = data;
+    scheduleFile.setForTest(data);
 }

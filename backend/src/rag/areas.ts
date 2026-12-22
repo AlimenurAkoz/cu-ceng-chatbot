@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { JsonFile } from "./jsonFile.js";
 import { fold, pickTopic } from "./topics.js";
 
 /** npm run crawl bu dosyayı yazar; sunucu ilk ihtiyaçta okur */
@@ -20,15 +20,9 @@ const WHO = /hoca|kim|ogretim|akademisyen|danisman/;
 /** Genel eşleştirmede alan adı sayılmayacak soru kelimeleri */
 const STOP = /^(alan|calis|arastir|ilgilen|uzman|hoca|kim|hangi|olan|var|bolum|ogretim|akademisyen|danisman|konu|uzerine|yapan|bilgisayar|muhendis|ders|neler|nedir|kimler|mevcut|acaba|icin|olarak|yapmak|kime|hangisi|veren)/;
 
-let cache: StaffAreas[] | null | undefined;
-function loadAreas(): StaffAreas[] | undefined {
-    if (cache === undefined) {
-        cache = existsSync(AREAS_FILE) ? (JSON.parse(readFileSync(AREAS_FILE, "utf8")) as StaffAreas[]) : null;
-    }
-    return cache ?? undefined;
-}
+const areasFile = new JsonFile<StaffAreas[]>(AREAS_FILE);
 export function setAreasForTest(data: StaffAreas[] | null): void {
-    cache = data;
+    areasFile.setForTest(data);
 }
 
 /**
@@ -60,7 +54,7 @@ export interface AreaAnswer {
 export function areaAnswer(question: string): AreaAnswer | undefined {
     const q = fold(question);
     if (!INTENT.test(q) || !WHO.test(q)) return undefined;
-    const staff = loadAreas();
+    const staff = areasFile.get();
     if (!staff || staff.length === 0) return undefined;
     if (staff.some((s) => new RegExp(`(?<![a-z])${surname(s.name)}`).test(q))) return undefined;
 

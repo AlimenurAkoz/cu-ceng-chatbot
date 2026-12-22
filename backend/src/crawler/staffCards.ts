@@ -57,6 +57,11 @@ export function staffCardDocs(
         ].filter(Boolean);
         const areas = info ? [...info.areas].map(([k, v]) => `- ${k}: ${v}`) : [];
         const metrics = info?.metrics.map(([k, v]) => `${k}: ${v}`).join("; ");
+        // Son yayınlar: model "son yayını ne?" sorusunu karttan cevaplayabilsin (tam liste için kod cevap veriyor)
+        const latest = (info?.publications ?? [])
+            .toSorted((a, b) => (b.year ?? 0) - (a.year ?? 0))
+            .slice(0, 3)
+            .map((p) => `- ${p.title} (${p.year ?? "yıl yok"}, ${p.venue.split(",")[0]?.trim()})`);
         const term = schedule ? `${schedule.semester} yarıyılında` : "Bu dönem";
 
         return {
@@ -69,6 +74,7 @@ export function staffCardDocs(
                 contact.length > 0 ? `İletişim:\n${contact.map((c) => `- ${c}`).join("\n")}` : "",
                 areas.length > 0 ? `Araştırma alanları (AVESİS):\n${areas.join("\n")}` : "Araştırma alanları: AVESİS profilinde belirtilmemiş.",
                 metrics ? `Akademik metrikler (AVESİS): ${metrics}.` : "",
+                latest.length > 0 ? `Son yayınlarından üçü (AVESİS):\n${latest.join("\n")}` : "",
                 sessions.length > 0
                     ? `${term} verdiği dersler:\n${courseLines(sessions).join("\n")}`
                     : `${term} ders programında bu öğretim elemanına ait ders görünmüyor.`,

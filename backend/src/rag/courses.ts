@@ -1,6 +1,6 @@
-import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { CourseInfo } from "../crawler/fetchBologna.js";
+import { JsonFile } from "./jsonFile.js";
 import { loadSchedule } from "./schedule.js";
 import { fold, pickTopic } from "./topics.js";
 
@@ -22,15 +22,9 @@ const SURVEY_COURSES = /mesleki egitim|bilgisayar bilimlerine giris|mesleki ingi
 /** Genel eşleştirmede ders adı sayılmayacak soru kelimeleri */
 const STOP = /^(ders|hangi|neler|nedir|ilgi|olan|var|veri(lm|yo)|alabil|secebil|secmel|zorunl|yariyil|donem|sinif|bolum|liste|konu|uzerine|acaba|icin|mevcut|toplam|teknik|kimler|kim)/;
 
-let cache: CourseInfo[] | null | undefined;
-function loadCourses(): CourseInfo[] | undefined {
-    if (cache === undefined) {
-        cache = existsSync(COURSES_FILE) ? (JSON.parse(readFileSync(COURSES_FILE, "utf8")) as CourseInfo[]) : null;
-    }
-    return cache ?? undefined;
-}
+const coursesFile = new JsonFile<CourseInfo[]>(COURSES_FILE);
 export function setCoursesForTest(data: CourseInfo[] | null): void {
-    cache = data;
+    coursesFile.setForTest(data);
 }
 
 /** Aynı ders birden fazla yarıyılın seçmeli grubunda olabilir: ders koduna göre birleştirilir */
@@ -88,7 +82,7 @@ export interface CourseAnswer {
 export function courseAnswer(question: string): CourseAnswer | undefined {
     const q = fold(question);
     if (!COURSE_WORD.test(q) || !LIST_INTENT.test(q) || COURSE_CODE.test(q)) return undefined;
-    const all = loadCourses();
+    const all = coursesFile.get();
     if (!all || all.length === 0) return undefined;
     const courses = uniqueCourses(all);
 

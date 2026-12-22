@@ -12,6 +12,7 @@ import { pool } from "../db/pool.js";
 import { loadRegulation } from "../ingest/regulation.js";
 import { AREAS_FILE, type StaffAreas } from "../rag/areas.js";
 import { COURSES_FILE } from "../rag/courses.js";
+import { PUBLICATIONS_FILE, type StaffPublications } from "../rag/publications.js";
 import { SCHEDULE_FILE } from "../rag/schedule.js";
 
 const LEGACY_SOURCES = [
@@ -90,7 +91,7 @@ try {
         errors.push(`Akademik takvim: ${message(err)}`);
     }
 
-    console.log(`AVESİS profilleri taranıyor (${site.staff.filter((p) => p.link).length} hoca)...`);
+    console.log(`AVESİS profilleri ve yayın listeleri taranıyor (${site.staff.filter((p) => p.link).length} hoca)...`);
     const avesis = await crawlAvesis(
         site.staff.flatMap((p) => (p.link ? [{ name: p.name, link: p.link }] : [])),
     );
@@ -115,6 +116,13 @@ try {
         const areas: StaffAreas[] = avesis.infos.map((i) => ({ name: i.name, link: i.link, areas: Object.fromEntries(i.areas) }));
         await writeFile(AREAS_FILE, JSON.stringify(areas, null, 2), "utf8");
         console.log(`Hoca alanları verisi yazıldı: ${areas.length} hoca`);
+    }
+    // "X hocanın yayınları" sorularını kodla cevaplamak için yayın listeleri (sunucu bu dosyayı okur)
+    if (avesis.infos.some((i) => i.publications.length > 0)) {
+        const pubs: StaffPublications[] = avesis.infos.map((i) => ({ name: i.name, link: i.link, publications: i.publications }));
+        await writeFile(PUBLICATIONS_FILE, JSON.stringify(pubs, null, 2), "utf8");
+        const total = pubs.reduce((n, p) => n + p.publications.length, 0);
+        console.log(`Hoca yayınları verisi yazıldı: ${pubs.length} hoca, ${total} yayın`);
     }
     // "X dersleri hangileri?" sorularını kodla süzmek için ders kataloğu (sunucu bu dosyayı okur)
     if (bologna.catalog.length > 0) {
