@@ -27,7 +27,7 @@ export interface ChatMessage {
   id: number;
   role: Role;
   text: string;
-  sources?: Source[] | undefined;
+  sources?: ShownSource[] | undefined;
   isError?: boolean | undefined;
   searchedQuestion?: string | undefined;
 }
@@ -35,3 +35,6 @@ export interface ChatMessage {
 export const MAX_QUESTION_LENGTH = 500;
 export const MAX_HISTORY_TURNS = 6;
 export const MAX_HISTORY_CONTENT = 1000;
+export interface ShownSource extends Source {
+  n: number | undefined;
+}

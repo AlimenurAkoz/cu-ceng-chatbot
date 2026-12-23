@@ -5,6 +5,7 @@ import {
   MAX_HISTORY_CONTENT,
   MAX_HISTORY_TURNS,
   MAX_QUESTION_LENGTH,
+  ShownSource,
   Source,
 } from './chat.models';
 import { ChatService, toUserMessage } from './chat.service';
@@ -18,9 +19,14 @@ const SUGGESTIONS = [
   'Bütünleme sınavına kimler girebilir?',
 ];
 
-function uniqueSources(sources: Source[]): Source[] {
+// Cevapta [n] atıfları varsa sadece atıf yapılan kaynaklar numarasıyla gösterilir; yoksa hepsi gösterilir
+function shownSources(answer: string, sources: Source[]): ShownSource[] {
+  const cited = new Set([...answer.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1])));
+  const numbered = sources.map((s, i) => ({ ...s, n: i + 1 }));
+  const kept = numbered.filter((s) => cited.has(s.n));
+  const list: ShownSource[] = kept.length > 0 ? kept : sources.map((s) => ({ ...s, n: undefined }));
   const seen = new Set<string>();
-  return sources.filter((s) => {
+  return list.filter((s) => {
     const key = `${s.source}#${s.page ?? ''}`;
     if (seen.has(key)) return false;
     seen.add(key);
@@ -103,7 +109,7 @@ export class Chat {
         this.addMessage({
           role: 'assistant',
           text: res.answer,
-          sources: res.notFound ? [] : uniqueSources(res.sources),
+          sources: res.notFound ? [] : shownSources(res.answer, res.sources),
           searchedQuestion: res.rewrittenQuestion,
         });
         this.loading.set(false);

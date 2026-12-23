@@ -22,8 +22,10 @@
         @for (s of message.sources ?? []; track $index) {
         <li>
           @if (s.source.startsWith('http')) {
-          <a [href]="s.source" target="_blank" rel="noopener">{{ s.title || sourceLabel(s.source) }}</a>          } @else {
-          {{ s.source }}{{ s.page ? ', s. ' + s.page : '' }}
+          <a [href]="s.source" target="_blank" rel="noopener">{{ s.n ? '[' + s.n + '] ' : '' }}{{ s.title ||
+            sourceLabel(s.source) }}</a>
+          } @else {
+          {{ s.n ? '[' + s.n + '] ' : '' }}{{ s.source }}{{ s.page ? ', s. ' + s.page : '' }}
           }
         </li>
         }
