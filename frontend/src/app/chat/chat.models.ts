@@ -23,6 +23,10 @@ export interface HistoryTurn {
   content: string;
 }
 
+export interface ShownSource extends Source {
+  n: number | undefined;
+}
+
 export interface ChatMessage {
   id: number;
   role: Role;
@@ -32,9 +36,14 @@ export interface ChatMessage {
   searchedQuestion?: string | undefined;
 }
 
+export interface Conversation {
+  id: string;
+  title: string;
+  createdAt: number;
+  updatedAt: number;
+  messages: ChatMessage[];
+}
+
 export const MAX_QUESTION_LENGTH = 500;
 export const MAX_HISTORY_TURNS = 6;
 export const MAX_HISTORY_CONTENT = 1000;
-export interface ShownSource extends Source {
-  n: number | undefined;
-}

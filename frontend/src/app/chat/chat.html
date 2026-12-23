@@ -1,63 +1,69 @@
-<div class="chat">
-  <header class="chat__header">
-    @if (logoVisible()) {
-    <img class="chat__logo" src="logo.png" alt="Bölüm logosu" (error)="logoVisible.set(false)" />
-    }
-    <div>
-      <h1>CENG Asistan</h1>
-      <p>Sivas Cumhuriyet Üniversitesi · Bilgisayar Mühendisliği</p>
-    </div>
-  </header>
+<div class="layout">
+  <app-sidebar [busy]="busy()" />
 
-  <main class="chat__messages" #scroller>
-    @for (message of messages(); track message.id) {
-    <div class="message" [class.message--user]="message.role === 'user'" [class.message--error]="message.isError">
-      <p class="message__text">{{ message.text }}</p>
-      @if (message.searchedQuestion) {
-      <p class="message__searched">Aranan: {{ message.searchedQuestion }}</p>
+  <section class="chat">
+    <header class="chat__header">
+      @if (logoVisible()) {
+      <img class="chat__logo" src="logo.png" alt="Bölüm logosu" (error)="logoVisible.set(false)" />
       }
+      <div>
+        <h1>{{ store.active()?.title ?? 'Yeni sohbet' }}</h1>
+        <p>Sivas Cumhuriyet Üniversitesi · Bilgisayar Mühendisliği</p>
+      </div>
+    </header>
 
-      @if (message.sources?.length) {
-      <ul class="message__sources">
-        @for (s of message.sources ?? []; track $index) {
-        <li>
-          @if (s.source.startsWith('http')) {
-          <a [href]="s.source" target="_blank" rel="noopener">{{ s.n ? '[' + s.n + '] ' : '' }}{{ s.title ||
-            sourceLabel(s.source) }}</a>
-          } @else {
-          {{ s.n ? '[' + s.n + '] ' : '' }}{{ s.source }}{{ s.page ? ', s. ' + s.page : '' }}
-          }
-        </li>
+    <main class="chat__messages" #scroller>
+      @if (messages().length === 0) {
+      <div class="message">
+        <p class="message__text">{{ welcome }}</p>
+      </div>
+      <div class="suggestions">
+        <p class="suggestions__title">Örnek sorular:</p>
+        @for (q of suggestions; track q) {
+        <button type="button" class="chip" [disabled]="busy()" (click)="askSuggestion(q)">{{ q }}</button>
         }
-      </ul>
+      </div>
       }
-    </div>
-    }
 
-    @if (!hasUserMessage()) {
-    <div class="suggestions">
-      <p class="suggestions__title">Örnek sorular:</p>
-      @for (q of suggestions; track q) {
-      <button type="button" class="chip" [disabled]="loading()" (click)="askSuggestion(q)">{{ q }}</button>
+      @for (message of messages(); track message.id) {
+      <div class="message" [class.message--user]="message.role === 'user'" [class.message--error]="message.isError">
+        <p class="message__text">{{ message.text }}</p>
+        @if (message.searchedQuestion) {
+        <p class="message__searched">Aranan: {{ message.searchedQuestion }}</p>
+        }
+
+        @if (message.sources?.length) {
+        <ul class="message__sources">
+          @for (s of message.sources ?? []; track $index) {
+          <li>
+            @if (s.source.startsWith('http')) {
+            <a [href]="s.source" target="_blank" rel="noopener">{{ s.n ? '[' + s.n + '] ' : '' }}{{ s.title || sourceLabel(s.source) }}</a>
+            } @else {
+            {{ s.n ? '[' + s.n + '] ' : '' }}{{ s.source }}{{ s.page ? ', s. ' + s.page : '' }}
+            }
+          </li>
+          }
+        </ul>
+        }
+      </div>
       }
+
+      @if (loading()) {
+      <div class="message message--typing">Yazıyor…</div>
+      }
+    </main>
+
+    <div class="chat__input">
+      <textarea rows="2" placeholder="Sorunu yaz (Enter: gönder, Shift+Enter: yeni satır)" [value]="draft()"
+        [attr.maxlength]="maxLength" (input)="onInput($event)" (keydown.enter)="onEnter($event)"></textarea>
+      <button type="button" [disabled]="!canSend()" (click)="send()">Gönder</button>
     </div>
-    }
-
-    @if (loading()) {
-    <div class="message message--typing">Yazıyor…</div>
-    }
-  </main>
-
-  <div class="chat__input">
-    <textarea rows="2" placeholder="Sorunu yaz (Enter: gönder, Shift+Enter: yeni satır)" [value]="draft()"
-      [attr.maxlength]="maxLength" (input)="onInput($event)" (keydown.enter)="onEnter($event)"></textarea>
-    <button type="button" [disabled]="!canSend()" (click)="send()">Gönder</button>
-  </div>
-  <footer class="chat__footer">
-    <span>{{ draft().length }} / {{ maxLength }}</span>
-    <p>
-      Cevaplar bölümün resmi belgelerine dayanır ancak hata içerebilir.
-      Kesin bilgi için bölüm sekreterliğine veya danışmanınıza başvurun.
-    </p>
-  </footer>
+    <footer class="chat__footer">
+      <span>{{ draft().length }} / {{ maxLength }}</span>
+      <p>
+        Cevaplar bölümün resmi belgelerine dayanır ancak hata içerebilir.
+        Kesin bilgi için bölüm sekreterliğine veya danışmanınıza başvurun.
+      </p>
+    </footer>
+  </section>
 </div>

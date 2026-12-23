@@ -1,0 +1,31 @@
+<aside class="sidebar">
+  <div class="sidebar__brand">
+    <span class="sidebar__logo" aria-hidden="true">◆</span>
+    <div>
+      <strong>CENG Asistan</strong>
+      <small>Bilgisayar Mühendisliği</small>
+    </div>
+  </div>
+
+  <button type="button" class="sidebar__new" [disabled]="busy()" (click)="store.newConversation()">＋ Yeni Sohbet</button>
+
+  <input class="sidebar__search" type="search" placeholder="Sohbetlerde ara…" aria-label="Sohbetlerde ara"
+    [value]="query()" (input)="onSearch($event)" />
+
+  <nav class="sidebar__list" aria-label="Geçmiş sohbetler">
+    @for (group of groups(); track group.label) {
+    <p class="sidebar__group">{{ group.label }}</p>
+    @for (c of group.items; track c.id) {
+    <div class="sidebar__item" [class.sidebar__item--active]="c.id === store.activeId()">
+      <button type="button" class="sidebar__title" [disabled]="busy()" (click)="store.select(c.id)" [title]="c.title">
+        {{ c.title }}
+      </button>
+      <button type="button" class="sidebar__delete" [disabled]="busy()" (click)="remove($event, c.id)"
+        aria-label="Sohbeti sil" title="Sohbeti sil">✕</button>
+    </div>
+    }
+    } @empty {
+    <p class="sidebar__empty">{{ query() ? 'Sonuç bulunamadı.' : 'Henüz sohbet yok.' }}</p>
+    }
+  </nav>
+</aside>
