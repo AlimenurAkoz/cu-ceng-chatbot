@@ -2,21 +2,18 @@ import { readFile } from "node:fs/promises";
 import { PDFParse } from "pdf-parse";
 import type { CrawledDoc } from "../crawler/fetchSite.js";
 
-/** Yönetmeliğin Resmî Gazete'deki aslı (kaynak bağlantısı olarak gösterilir) */
 export const REGULATION_URL = "https://www.resmigazete.gov.tr/eskiler/2026/02/20260201-4.htm";
 const REGULATION_NAME = "Eğitim-Öğretim ve Sınav Yönetmeliği";
 
-/** Tarayıcıdan PDF'e basılırken her sayfaya eklenen üst/alt bilgi satırları */
 const PAGE_NOISE = [
-    /^\d{1,2}\.\d{2}\.\d{4} \d{2}:\d{2}\s/,         // "3.02.2026 08:39  1 Şubat 2026 PAZAR"
-    /^https:\/\/www\.resmigazete\.gov\.tr\/\S+\s+\d+\/\d+$/, // "https://...htm  3/16"
+    /^\d{1,2}\.\d{2}\.\d{4} \d{2}:\d{2}\s/,
+    /^https:\/\/www\.resmigazete\.gov\.tr\/\S+\s+\d+\/\d+$/,
 ];
-const PART = /^[A-ZÇĞİÖŞÜ]+ BÖLÜM$/;      // "BİRİNCİ BÖLÜM" (sonraki satır bölüm adıdır)
+const PART = /^[A-ZÇĞİÖŞÜ]+ BÖLÜM$/;
 const ARTICLE = /^MADDE (\d+)-/;
 
 interface Article { no: string; heading: string; lines: string[]; }
 
-/** Önceki satır kısa ve noktalama ile bitmiyorsa madde başlığıdır ("Devam zorunluluğu ve ders tekrarı") */
 const isHeading = (line: string | undefined) =>
     line !== undefined && line.length > 0 && line.length < 80 && !/[.,;:)]$/.test(line);
 
@@ -32,12 +29,12 @@ export function splitRegulation(text: string): CrawledDoc[] {
     }
 
     const articles: Article[] = [];
-    const preface: string[] = []; // ilk maddeden önceki satırlar (yönetmeliğin adı vb.)
+    const preface: string[] = [];
     for (const line of lines) {
         const m = ARTICLE.exec(line);
         const current = articles.at(-1)?.lines ?? preface;
         if (m) {
-            // Başlık satırı bir önceki maddenin sonuna eklenmişti: oradan alıp yeni maddeye taşı
+            // Başlık satırı önceki maddenin sonuna eklenmişti: yeni maddeye taşı
             const heading = isHeading(current.at(-1)) ? (current.pop() ?? "") : "";
             articles.push({ no: m[1] ?? "", heading, lines: [line] });
         } else {

@@ -5,12 +5,10 @@ import { USER_AGENT } from "./sources.js";
 
 const DAYS = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
 const TITLES = "Prof\\. Dr\\.|Doç\\. Dr\\.|Dr\\. Öğr\\. Üyesi|Öğr\\. Gör\\.|Arş\\. Gör\\.";
-/** Kod (yoksa boş) + ders adı + [öğretim elemanı | Uzaktan Eğitim | Çevrimiçi] + gün + saat + derslik */
 const ROW = new RegExp(
     `^(?:([A-ZÇĞİÖŞÜ]+\\d+[A-Z]?)\\s+)?(.+?)\\s+(?:((?:${TITLES})\\s.+?)|(Uzaktan Eğitim|Çevrimiçi))?\\s*(${DAYS.join("|")})\\s+(\\d{2}:\\d{2}-\\d{2}:\\d{2})\\s+(.+)$`,
     "u",
 );
-/** Her tablonun başlık satırı; PDF'te sınıf/öğretim başlıkları metinden ayrı (karışık sırada) geldiği için tablolar bununla ayrılır */
 const TABLE_HEADER = /^Kod\s+Ders Adı\s+Ders Sorumlusu/u;
 const SEMESTER = /(\d{4}-\d{4}) ÖĞRETİM YILI (GÜZ|BAHAR|YAZ) YARIYILI/u;
 const SEASON: Record<string, string> = { GÜZ: "Güz", BAHAR: "Bahar", YAZ: "Yaz" };
@@ -22,18 +20,17 @@ interface Session {
     day: string;
     time: string;
     room: string;
-    group: string; // "1. sınıf, I. öğretim"
+    group: string;
 }
 interface Course { code: string | undefined; name: string; sessions: Session[]; }
 
-/** Kodla süzmek için yapılandırılmış ders programı (data/crawled/ders-programi.json) */
 export interface ScheduleSession {
     day: string;
-    start: string;   // "09:10"
-    end: string;     // "12:00"
-    course: string;  // "BİL205 Ayrık İşlemsel Yapılar"
-    year: number | undefined;      // sınıf
-    shift: "I" | "II" | undefined; // öğretim türü
+    start: string;
+    end: string;
+    course: string;
+    year: number | undefined;
+    shift: "I" | "II" | undefined;
     who: string;
     room: string;
 }
@@ -46,7 +43,6 @@ export interface ScheduleData {
 const slug = (s: string) => s.toLocaleLowerCase("tr").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
 const unique = <T>(items: T[]) => [...new Set(items)];
 
-/** Ders kodundaki ilk rakam sınıfı verir (BİL201 → 2, UTÜR1001 → 1). Tablonun sınıfı: çoğunluk. */
 function tableYear(codes: (string | undefined)[]): number | undefined {
     const counts = new Map<number, number>();
     for (const code of codes) {
@@ -56,7 +52,6 @@ function tableYear(codes: (string | undefined)[]): number | undefined {
     return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
-/** PDF metnini ders bazında ve gün bazında belgelere çevirir. names: Bologna'dan "kod → düzgün ders adı" */
 export function parseSchedule(
     text: string,
     pdfUrl: string,
@@ -88,7 +83,7 @@ export function parseSchedule(
         for (const { row } of table) {
             const [, code, rawName = "", instructor, mode, day = "", time = "", room = ""] = row;
             const key = code ?? slug(rawName);
-            // Yazım hataları düzeltilir, konum eklenir: "Bilgisyar 3" → "Bilgisayar 3 dersliği (B blok, 3. kat)"
+            // Derslik adını düzelt ve konumunu ekle
             const place = describeRoom(room);
             const course = courses.get(key) ?? {
                 code,
@@ -108,7 +103,7 @@ export function parseSchedule(
         }
     }
 
-    // 3) Ders belgeleri: "dersi kim veriyor, ne zaman, nerede"
+    // 3) Ders belgeleri
     const courseDocs = [...courses.entries()].map(([key, c]): CrawledDoc => {
         const label = c.code ? `${c.code} ${c.name}` : c.name;
         const title = `${label} - ${semester} Yarıyılı Ders Programı`;
@@ -137,7 +132,7 @@ export function parseSchedule(
         };
     });
 
-    // 4) Gün belgeleri: "Salı 10:00'da hangi dersler var?" gibi sorular için o günün tüm dersleri saat sırasıyla
+    // 4) Gün belgeleri
     const dayDocs = DAYS.filter((d) => byDay.has(d)).map((day): CrawledDoc => {
         const title = `${day} Günü Ders Programı - ${semester} Yarıyılı`;
         const lines = (byDay.get(day) ?? []).toSorted((a, b) => a.time.localeCompare(b.time)).map((x) => x.line);
@@ -157,7 +152,6 @@ export function parseSchedule(
     return { docs: [...courseDocs, ...dayDocs], data: { semester, pdfUrl, sessions } };
 }
 
-/** Ders programı PDF'ini indirir; ders ve gün belgeleri ile süzme için yapılandırılmış veriyi döndürür. */
 export async function crawlSchedule(
     pdfUrl: string,
     names: Map<string, string>,
@@ -168,7 +162,7 @@ export async function crawlSchedule(
     try {
         const result = await parser.getText();
         const parsed = parseSchedule(result.pages.map((p) => p.text).join("\n"), pdfUrl, names);
-        // Resim olarak basılmış (metinsiz) PDF'te hiç satır çıkmaz: eski kayıtlar silinmesin diye hata ver
+        // Metinsiz (resim) PDF'te satır çıkmaz: eski kayıtlar silinmesin diye hata ver
         if (parsed.data.sessions.length === 0) {
             throw new Error(`${pdfUrl}: ders satırı bulunamadı (PDF metin içermiyor olabilir)`);
         }

@@ -1,13 +1,13 @@
 export const SITE_BASE = "https://ceng1.cumhuriyet.edu.tr";
 
-//istekler arası bekleme
+// İstekler arası bekleme
 export const REQUEST_DELAY_MS = 500;
 export const USER_AGENT = "cu-ceng-chatbot/1.0 (staj projesi; bolum belgelerinin indekslenmesi)";
 
 export interface PageSource {
-    slug: string;   // API kimliği: /api/department-info/{slug}
-    title: string;  // Belgenin başına yazılacak bağlam başlığı
-    path: string;   // Sitedeki sayfa yolu (kaynak bağlantısı için)
+    slug: string;
+    title: string;
+    path: string;
 }
 
 export const PAGES: PageSource[] = [

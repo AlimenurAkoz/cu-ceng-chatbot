@@ -4,22 +4,14 @@ import { JsonFile } from "./jsonFile.js";
 import { loadSchedule } from "./schedule.js";
 import { fold, pickTopic } from "./topics.js";
 
-/** npm run crawl bu dosyayı yazar; sunucu ilk ihtiyaçta okur */
 export const COURSES_FILE = resolve(import.meta.dirname, "../../../data/crawled/dersler.json");
 
-/** Soru "ders listesi" sorusu mu: "ders" + liste isteyen bir ifade birlikte geçmeli */
 const COURSE_WORD = /(?<![a-z])ders/;
 const LIST_INTENT = /hangi|neler|nelerdir|var mi|varmi|liste|ilgili ders|ile ilgili|alabilirim|secebilirim/;
-/** Soruda ders kodu varsa tek bir ders soruluyordur ("BİL403S kimin dersi?"), liste verilmez */
 const COURSE_CODE = /(?<![a-z])[a-z]{2,5}\d{3,4}[a-z]?(?![a-z0-9])/;
 
-/**
- * Amaç/içerik eşleşmesine (ikinci liste) katılmayan dersler: içerikleri bütün alanları saydığı için
- * her konuda çıkıyorlardı (staj dersi, giriş dersi, mesleki İngilizce, bitirme ödevi)
- */
 const SURVEY_COURSES = /mesleki egitim|bilgisayar bilimlerine giris|mesleki ingilizce|bitirme/;
 
-/** Genel eşleştirmede ders adı sayılmayacak soru kelimeleri */
 const STOP = /^(ders|hangi|neler|nedir|ilgi|olan|var|veri(lm|yo)|alabil|secebil|secmel|zorunl|yariyil|donem|sinif|bolum|liste|konu|uzerine|acaba|icin|mevcut|toplam|teknik|kimler|kim)/;
 
 const coursesFile = new JsonFile<CourseInfo[]>(COURSES_FILE);
@@ -27,7 +19,6 @@ export function setCoursesForTest(data: CourseInfo[] | null): void {
     coursesFile.setForTest(data);
 }
 
-/** Aynı ders birden fazla yarıyılın seçmeli grubunda olabilir: ders koduna göre birleştirilir */
 function uniqueCourses(courses: CourseInfo[]): (CourseInfo & { semesters: number[] })[] {
     const byCode = new Map<string, CourseInfo & { semesters: number[] }>();
     for (const c of courses) {
@@ -42,7 +33,6 @@ function uniqueCourses(courses: CourseInfo[]): (CourseInfo & { semesters: number
     return [...byCode.values()];
 }
 
-/** Ders programına göre bu dönem kimin verdiği ("BİL403S ..." ile başlayan ders saatleri) */
 function thisTerm(c: CourseInfo & { semesters: number[] }): string {
     const schedule = loadSchedule();
     if (!schedule) return "";
@@ -53,7 +43,7 @@ function thisTerm(c: CourseInfo & { semesters: number[] }): string {
         const named = who.filter((w) => w !== "sorumlu belirtilmemiş");
         return ` · ${schedule.semester}: ${named.length > 0 ? named.join(", ") : "ders programında var, sorumlu belirtilmemiş"}`;
     }
-    // Güz programındayken bahar yarıyılı (çift numaralı) dersin programda olmaması normaldir
+    // Güz programındayken bahar yarıyılı dersinin programda olmaması normaldir
     const otherTerm = /güz/i.test(schedule.semester) && c.semesters.every((n) => n % 2 === 0);
     return otherTerm
         ? ` · bahar yarıyılı dersi (${schedule.semester} ders programında yok)`
@@ -71,14 +61,6 @@ export interface CourseAnswer {
     sources: { source: string; title: string }[];
 }
 
-/**
- * "Yapay zekâ dersleri hangileri?" gibi sorulara cevabı doğrudan kod yazar, model çağrılmaz.
- * İki liste: adı konuyla eşleşen dersler ve (konu sözlüğünde varsa) amacında/içeriğinde konu geçen diğer dersler.
- * Şu durumlarda undefined döner ve soru normal aramaya gider:
- * - soru ders listesi sorusu değilse ya da soruda ders kodu varsa,
- * - konu tanınmadıysa ve sorudaki kelimeler hiçbir ders adıyla eşleşmediyse,
- * - hiç ders bulunamadıysa (soru başka bir şey soruyor olabilir; model belgelerle cevaplasın).
- */
 export function courseAnswer(question: string): CourseAnswer | undefined {
     const q = fold(question);
     if (!COURSE_WORD.test(q) || !LIST_INTENT.test(q) || COURSE_CODE.test(q)) return undefined;
@@ -89,7 +71,7 @@ export function courseAnswer(question: string): CourseAnswer | undefined {
     const topic = pickTopic(q, "course");
     const isWord = (w: string) => w.length >= 4 && !STOP.test(w);
     const words = q.split(/[^a-z0-9]+/).filter(isWord);
-    if (!topic && words.length === 0) return undefined; // "5. yarıyıl seçmeli dersler neler?" gibi: ders planı cevaplasın
+    if (!topic && words.length === 0) return undefined; // "5. yarıyıl seçmeli dersler" gibi sorular: ders planı cevaplasın
     const stems = words.map((w) => w.slice(0, 5));
 
     const byName = courses.filter((c) => {
@@ -104,7 +86,6 @@ export function courseAnswer(question: string): CourseAnswer | undefined {
         : [];
     if (byName.length === 0 && byContent.length === 0) return undefined;
 
-    // Gösterimde öğrencinin yazdığı Türkçe kelimeler kullanılır ("bulut bilisim" değil "bulut bilişim")
     const typed = question.toLocaleLowerCase("tr").split(/[^\p{L}\p{N}]+/u).filter((w) => isWord(fold(w)));
     const raw = topic?.name ?? typed.join(" ");
     const what = raw.charAt(0).toLocaleUpperCase("tr") + raw.slice(1);

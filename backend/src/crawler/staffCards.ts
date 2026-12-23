@@ -3,10 +3,6 @@ import type { ScheduleData, ScheduleSession } from "./fetchSchedule.js";
 import type { CrawledDoc, StaffInfo } from "./fetchSite.js";
 import { describeOffice } from "./locations.js";
 
-/**
- * Hoca kartı: bir hocanın bilgileri tek belgede toplanır.
- * İletişim ve oda → bölüm sitesi, araştırma alanları ve metrikler → AVESİS, bu dönem verdiği dersler → ders programı.
- */
 const TITLE = /^(Prof\.\s*Dr\.|Doç\.\s*Dr\.|Dr\.\s*Öğr\.\s*Üyesi|Öğr\.\s*Gör\.(\s*Dr\.)?|Arş\.\s*Gör\.(\s*Dr\.)?)\s*/u;
 
 const fold = (s: string) =>
@@ -15,10 +11,8 @@ const fold = (s: string) =>
         .replace(/ö/g, "o").replace(/ş/g, "s").replace(/ü/g, "u")
         .replace(/\./g, "").trim();
 
-/** Unvansız ad parçaları: "Prof. Dr. A. Gürkan Yüksek" → ["a", "gurkan", "yuksek"] */
 const nameTokens = (name: string) => fold(name.replace(TITLE, "")).split(/\s+/).filter(Boolean);
 
-/** Soyad aynı ve ilk ad aynı (ya da biri diğerinin baş harfi) ise aynı kişi: "A. Gürkan Yüksek" = "Ahmet Gürkan YÜKSEK" */
 export function samePerson(a: string, b: string): boolean {
     const x = nameTokens(a);
     const y = nameTokens(b);
@@ -58,7 +52,7 @@ export function staffCardDocs(
         ].filter(Boolean);
         const areas = info ? [...info.areas].map(([k, v]) => `- ${k}: ${v}`) : [];
         const metrics = info?.metrics.map(([k, v]) => `${k}: ${v}`).join("; ");
-        // Son yayınlar: model "son yayını ne?" sorusunu karttan cevaplayabilsin (tam liste için kod cevap veriyor)
+        // Son üç yayın: "son yayını ne?" sorusu karttan cevaplanabilsin
         const latest = (info?.publications ?? [])
             .toSorted((a, b) => (b.year ?? 0) - (a.year ?? 0))
             .slice(0, 3)

@@ -3,12 +3,11 @@ import type { Publication } from "../crawler/fetchAvesis.js";
 import { JsonFile } from "./jsonFile.js";
 import { fold, pickTopic } from "./topics.js";
 
-/** npm run crawl bu dosyayı yazar; sunucu her soruda dosyanın değişip değişmediğine bakar */
 export const PUBLICATIONS_FILE = resolve(import.meta.dirname, "../../../data/crawled/hoca-yayinlari.json");
 
 export interface StaffPublications {
     name: string;
-    link: string; // AVESİS profili
+    link: string;
     publications: Publication[];
 }
 
@@ -17,35 +16,29 @@ export function setPublicationsForTest(data: StaffPublications[] | null): void {
     pubFile.setForTest(data);
 }
 
-/** Soru yayın sorusu mu */
 const PUB_INTENT = /yayin|makale|bildiri|kitap|(?<![a-z])eser/;
-/** Soruda istenen yayın türü (yoksa hepsi) */
 const KINDS: [question: RegExp, kind: RegExp, label: string][] = [
     [/makale/, /makale/i, "makale"],
     [/bildiri/, /bildiri/i, "bildiri"],
     [/kitap/, /kitap/i, "kitap / kitap bölümü"],
 ];
-/** Konu sözlüğünde olmayan kelimelerle aramada sayılmayacak soru kelimeleri */
 const STOP = /^(yayin|makale|bildiri|kitap|eser|hoca|ogretim|alan|konu|uzerine|ilgili|hangi|neler|nedir|kimler|listesi|liste|calis|yapti|yazdi|yeni|tum|hepsi|toplam|sayisi|var|olan|acaba|icin|son|prof|doc|ogr|uyesi|gor)/;
 
-const LIST_LIMIT = 15;   // konuya göre listede en fazla bu kadar yayın gösterilir
-const LATEST_LIMIT = 10; // genel soruda son bu kadar yayın gösterilir
+const LIST_LIMIT = 15;
+const LATEST_LIMIT = 10;
 
 const shortVenue = (p: Publication) => p.venue.split(",")[0]?.trim() ?? "";
-/** "Hakemli Bilimsel Toplantılarda Yayımlanmış Bildiriler" → "bildiri" */
 const kindLabel = (kind: string) =>
     /makale/i.test(kind) ? "makale" : /bildiri/i.test(kind) ? "bildiri" : /kitap/i.test(kind) ? "kitap" : kind.toLocaleLowerCase("tr");
 const line = (p: Publication) => `- ${p.title} · ${shortVenue(p)}, ${p.year ?? "yıl yok"} (${kindLabel(p.kind)})`;
 const byYear = (list: Publication[]) => list.toSorted((a, b) => (b.year ?? 0) - (a.year ?? 0));
 
-/** Türlere göre toplamlar: "35 makale, 44 bildiri, 10 kitap" */
 function counts(pubs: Publication[]): string {
     const map = new Map<string, number>();
     for (const p of pubs) map.set(kindLabel(p.kind), (map.get(kindLabel(p.kind)) ?? 0) + 1);
     return [...map].map(([k, n]) => `${n} ${k}`).join(", ");
 }
 
-/** Soruda soyadı geçen hoca (aynı soyadlı iki hoca varsa adıyla birlikte eşleşmeli) */
 function findPerson(q: string, staff: StaffPublications[]): StaffPublications | undefined {
     const tokens = (name: string) => fold(name).split(/[\s.]+/).filter((w) => w.length > 1);
     const has = (w: string) => new RegExp(`(?<![a-z])${w}`).test(q);
@@ -59,11 +52,6 @@ export interface PublicationAnswer {
     sources: { source: string; title: string }[];
 }
 
-/**
- * "X hocanın yayınları neler?" ve "X hocanın Y alanındaki yayınları neler?" sorularına cevabı kod yazar.
- * Sadece yayın başlıklarına bakılır (özetler için her yayının sayfasını açmak gerekirdi).
- * Soru yayın sorusu değilse ya da soruda bir hoca adı yoksa undefined döner.
- */
 export function publicationAnswer(question: string): PublicationAnswer | undefined {
     const q = fold(question);
     if (!PUB_INTENT.test(q)) return undefined;
@@ -77,7 +65,7 @@ export function publicationAnswer(question: string): PublicationAnswer | undefin
     const pool = kind ? person.publications.filter((p) => kind[1].test(p.kind)) : person.publications;
     const typeText = kind ? kind[2] : "yayın";
 
-    // Konu: sözlükten, yoksa sorudaki (hoca adı ve soru kelimeleri dışındaki) kelimeler başlıkta aranır
+    // Konu sözlükten; yoksa sorudaki diğer kelimeler başlıkta aranır
     const nameWords = new Set(fold(person.name).split(/[\s.]+/));
     const topic = pickTopic(q, "pub");
     const words = q

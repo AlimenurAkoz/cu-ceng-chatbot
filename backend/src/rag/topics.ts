@@ -1,13 +1,4 @@
-/**
- * "Alana göre hoca" ve "konuya göre ders" sorularının ortak konu sözlüğü.
- * Bütün ifadeler fold() ile sadeleştirilmiş metinde aranır (küçük harf, Türkçe harfler ve şapkalar yok).
- * - question: öğrencinin soruda kullandığı ifadeler
- * - area:     AVESİS araştırma alanlarında aranacak ifade (yoksa bu konu hoca sorularında kullanılmaz)
- * - course:   ders adlarında aranacak ifade (yoksa bu konu ders sorularında kullanılmaz)
- * - pub:      yayın başlıklarında aranacak ifade (başlıkların çoğu İngilizce olduğu için İngilizce karşılıklar da var)
- * - content:  ders amacı/içeriğinde aranacak ifade (yoksa ikinci liste çıkmaz; "yazılım" gibi her derste geçen
- *             kelimeler için kapalı tutulur)
- */
+// Ortak konu sözlüğü: alana göre hoca, konuya göre ders ve hoca yayınları soruları kullanır
 export interface Topic {
     name: string;
     question: RegExp;
@@ -17,11 +8,9 @@ export interface Topic {
     pub?: RegExp;
 }
 
-/** Türkçe harfleri ve şapkaları sadeleştirir: "Yapay Zekâ" → "yapay zeka", "Arslan'ın" → "arslan'in" */
 export const fold = (s: string) =>
     s.toLocaleLowerCase("tr").normalize("NFD").replace(/\p{M}/gu, "").replace(/ı/g, "i");
 
-/** Geniş konu: soruda daha özel bir konu da geçiyorsa o seçilir */
 const BROAD = "Yapay zekâ";
 
 export const TOPICS: Topic[] = [
@@ -138,7 +127,7 @@ export const TOPICS: Topic[] = [
         content: /optimizasyon|sezgisel/,
         pub: /optimi[sz]|eniyile|heuristic|sezgisel|genetic algorithm|genetik algoritma|swarm|suru/,
     },
-    // Sadece ders sorularında kullanılan konular (hocaların AVESİS alanlarında karşılığı yok)
+    // Sadece ders sorularında kullanılan konular
     { name: "Programlama", question: /programla/, course: /programla/ },
     {
         name: "Matematik",
@@ -149,11 +138,6 @@ export const TOPICS: Topic[] = [
     { name: "Elektronik ve donanım", question: /elektronik|donanim/, course: /elektronik|devre|mikroislem|bilgisayar mimari/ },
 ];
 
-/**
- * Soruda geçen konuyu seçer. field: konunun bu soru türünde kullanılabilmesi için dolu olması gereken alan.
- * Birden fazla konu geçerse ("görüntü işleme alanındaki yapay zekâ ..." gibi; soru yeniden yazılırken önceki konu
- * eklenebiliyor) geniş "Yapay zekâ" yerine daha özel konu, o da birden fazlaysa soruda önce geçen seçilir.
- */
 export function pickTopic(q: string, field: "area" | "course" | "pub"): Topic | undefined {
     const found = TOPICS.filter((t) => t[field]).map((t) => ({ t, at: q.search(t.question) })).filter((x) => x.at >= 0);
     const specific = found.filter((x) => x.t.name !== BROAD);

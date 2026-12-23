@@ -74,7 +74,7 @@ const server = app.listen(config.port, () => {
     console.log(`Sunucu çalışıyor: http://localhost:${config.port}`);
 });
 
-//Açılışta ısınma
+// Açılışta ısınma
 async function warmUp(): Promise<void> {
     const start = performance.now();
     try {

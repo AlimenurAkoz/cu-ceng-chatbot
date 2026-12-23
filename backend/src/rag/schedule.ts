@@ -3,11 +3,10 @@ import type { ScheduleData, ScheduleSession } from "../crawler/fetchSchedule.js"
 import { JsonFile } from "./jsonFile.js";
 import { fold } from "./topics.js";
 
-/** npm run crawl bu dosyayı yazar; sunucu ilk ihtiyaçta okur */
 export const SCHEDULE_FILE = resolve(import.meta.dirname, "../../../data/crawled/ders-programi.json");
 
 const DAYS = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
-/** Türkçe harfler JS'deki \b sınırına uymadığı için kelime sınırı harf olmayan karakterle belirlenir */
+// \b Türkçe harflerde çalışmaz: kelime sınırı harf olmayan karakterle belirlenir
 const word = (pattern: string) => new RegExp(`(?<!\\p{L})(?:${pattern})(?!\\p{L})`, "u");
 const DAY_WORDS: [string, RegExp][] = [
     ["Pazartesi", word("pazartesi\\p{L}*")],
@@ -21,8 +20,8 @@ const YEAR_WORDS: Record<string, number> = { birinci: 1, ikinci: 2, "üçüncü"
 
 export interface ScheduleQuery {
     day: string;
-    minute: number | undefined; // gün içindeki dakika (10:00 → 600)
-    time: string | undefined;   // "10:00"
+    minute: number | undefined;
+    time: string | undefined;
     year: number | undefined;
     shift: "I" | "II" | undefined;
 }
@@ -42,14 +41,12 @@ const toMinute = (hhmm: string) => {
 };
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** "bugün" / "yarın" → Türkiye saatine göre gün adı */
 function relativeDay(offset: number): string {
     const now = new Date(Date.now() + offset * 86_400_000);
     const name = new Intl.DateTimeFormat("tr-TR", { weekday: "long", timeZone: "Europe/Istanbul" }).format(now);
     return DAYS.find((d) => d.toLocaleLowerCase("tr") === name.toLocaleLowerCase("tr")) ?? name;
 }
 
-/** Soruda gün geçiyorsa gün, saat, sınıf ve öğretim türünü düzenli ifadelerle çıkarır; geçmiyorsa undefined. */
 export function parseScheduleQuery(question: string): ScheduleQuery | undefined {
     const q = question.toLocaleLowerCase("tr");
     let day = DAY_WORDS.find(([, re]) => re.test(q))?.[0];
@@ -67,7 +64,7 @@ export function parseScheduleQuery(question: string): ScheduleQuery | undefined 
     const yearWord = Object.entries(YEAR_WORDS).find(([w]) => new RegExp(`${w}\\s*s[ıi]n[ıi]f`).test(q))?.[1];
     const year = yearDigit ? Number(yearDigit) : yearWord;
 
-    // Romen rakamı büyük harfle yazılır; Türkçe küçültme "I"yı "ı" yaptığı için orijinal metne bakılır
+    // Türkçe küçültme "I"yı "ı" yaptığı için öğretim türü orijinal metinden okunur
     const shift = /(^|[^A-Za-zİı])II\.?\s*[öÖ]ğretim|ikinci\s+öğretim|gece\s+öğretim/i.test(question) ? "II"
         : /(^|[^A-Za-zİı])I\.?\s*[öÖ]ğretim|birinci\s+öğretim|normal\s+öğretim|gündüz/i.test(question) ? "I"
         : undefined;
@@ -81,7 +78,6 @@ export function parseScheduleQuery(question: string): ScheduleQuery | undefined 
     };
 }
 
-/** Kriterlere uyan dersleri listeler. Aralık hesabını model değil kod yapar. */
 export function filterSessions(sessions: ScheduleSession[], q: ScheduleQuery): ScheduleSession[] {
     return sessions
         .filter((s) => s.day === q.day)
@@ -93,7 +89,7 @@ export function filterSessions(sessions: ScheduleSession[], q: ScheduleQuery): S
 
 const PLACE_INTENT = /nerede|nerde|hangi (derslik|sinif|salon|kat|bina|lab)|derslig/;
 
-/** "Veri Yapıları dersi nerede?" gibi gün geçmeyen yer sorularında dersin bütün saatlerini ve dersliklerini verir */
+// Gün geçmeyen yer sorusu: dersin bütün saatleri ve derslikleri
 function courseContext(question: string, data: ScheduleData): ExactContext | undefined {
     const q = fold(question);
     if (!PLACE_INTENT.test(q)) return undefined;
@@ -115,7 +111,6 @@ function courseContext(question: string, data: ScheduleData): ExactContext | und
     return { source: `${data.pdfUrl}#ders-${encodeURIComponent(fold(course).replace(/[^a-z0-9]+/g, "-"))}`, title, content };
 }
 
-/** Gün içeren ders programı sorusu için kesin, süzülmüş bir bağlam üretir. Uygun değilse undefined. */
 export function scheduleContext(question: string): ExactContext | undefined {
     const data = loadSchedule();
     if (!data) return undefined;
@@ -145,7 +140,6 @@ export function scheduleContext(question: string): ExactContext | undefined {
     return { source: `${data.pdfUrl}#gun-${encodeURIComponent(daySlug)}`, title, content };
 }
 
-/** Testler için önbelleği değiştirmeye izin verir */
 export function setScheduleForTest(data: ScheduleData | null): void {
     scheduleFile.setForTest(data);
 }

@@ -2,22 +2,18 @@ import { resolve } from "node:path";
 import { JsonFile } from "./jsonFile.js";
 import { fold, pickTopic } from "./topics.js";
 
-/** npm run crawl bu dosyayı yazar; sunucu ilk ihtiyaçta okur */
 export const AREAS_FILE = resolve(import.meta.dirname, "../../../data/crawled/hoca-alanlari.json");
-/** fetchAvesis.ts'teki alan listesi belgesinin adresi (aramada bu belge yerine süzülmüş liste kullanılır) */
 export const AREA_INDEX_URL = "https://avesis.cumhuriyet.edu.tr/#bolum-alanlar";
 
 export interface StaffAreas {
     name: string;
     link: string;
-    areas: Record<string, string>; // "Araştırma alanları" → "Yapay Zeka, Doğal Dil İşlemesi, ..."
+    areas: Record<string, string>;
 }
 
-/** Soru "alan" sorusu mu: alan/çalışma kelimesi + kişi soran kelime birlikte geçmeli */
 const INTENT = /alan|calis|arastir|uzman|ilgilen/;
 const WHO = /hoca|kim|ogretim|akademisyen|danisman/;
 
-/** Genel eşleştirmede alan adı sayılmayacak soru kelimeleri */
 const STOP = /^(alan|calis|arastir|ilgilen|uzman|hoca|kim|hangi|olan|var|bolum|ogretim|akademisyen|danisman|konu|uzerine|yapan|bilgisayar|muhendis|ders|neler|nedir|kimler|mevcut|acaba|icin|olarak|yapmak|kime|hangisi|veren)/;
 
 const areasFile = new JsonFile<StaffAreas[]>(AREAS_FILE);
@@ -25,11 +21,6 @@ export function setAreasForTest(data: StaffAreas[] | null): void {
     areasFile.setForTest(data);
 }
 
-/**
- * Bir hocanın alanları tek tek: "Yapay Zeka", "Doğal Dil İşlemesi", ...
- * Hocanın kendi seçtiği AVESİS alanları esas alınır; WoS/Scopus alanları yayın yaptığı dergilerin geniş kategorileridir
- * ("Bilgisayar Ağları ve İletişim" gibi), sadece AVESİS alanı yoksa kullanılır.
- */
 const areaItems = (s: StaffAreas) => {
     const own = s.areas["Araştırma alanları"];
     const values = own ? [own] : Object.values(s.areas);
@@ -43,14 +34,6 @@ export interface AreaAnswer {
     sources: { source: string; title: string }[];
 }
 
-/**
- * "Yapay zekâ alanında çalışan hocalar kimler?" gibi sorulara cevabı doğrudan kod yazar, model çağrılmaz.
- * Küçük model uzun listeyi kısaltıyor ya da cevap sınırına takılıp yarıda kesiyordu.
- * Şu durumlarda undefined döner ve soru normal aramaya gider:
- * - soru alan sorusu değilse,
- * - soruda bir hocanın adı geçiyorsa (o soruyu hoca kartı cevaplar),
- * - bilinmeyen kelimeler hiçbir alanla eşleşmediyse (alan sorusu sanılan başka bir soru olabilir).
- */
 export function areaAnswer(question: string): AreaAnswer | undefined {
     const q = fold(question);
     if (!INTENT.test(q) || !WHO.test(q)) return undefined;
@@ -58,8 +41,7 @@ export function areaAnswer(question: string): AreaAnswer | undefined {
     if (!staff || staff.length === 0) return undefined;
     if (staff.some((s) => new RegExp(`(?<![a-z])${surname(s.name)}`).test(q))) return undefined;
 
-    // 1) Bilinen konu (eş anlamlılarla); 2) bilinmiyorsa sorudaki kelimeler aynı alan adında birlikte geçmeli.
-    // Ekleri atmak için kelimenin ilk 5 harfi aranır: "robotik" → "robot"
+    // Önce bilinen konu; yoksa sorudaki kelimeler (ilk 5 harf) aynı alan adında birlikte geçmeli
     const topic = pickTopic(q, "area");
     const words = q.split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !STOP.test(w));
     const stems = words.map((w) => w.slice(0, 5));
@@ -69,7 +51,7 @@ export function areaAnswer(question: string): AreaAnswer | undefined {
     };
     const indexSource = [{ source: AREA_INDEX_URL, title: "Bölüm Hocalarının Araştırma Alanları (AVESİS)" }];
 
-    // Konu yok ("Hocaların çalışma alanları neler?"): tüm liste
+    // Konu yoksa tüm liste
     if (!topic && words.length === 0) {
         const all = staff.map((s) => `- ${s.name}: ${areaItems(s).join(", ") || "AVESİS'te belirtilmemiş"}`);
         return { answer: `Bölüm hocalarının AVESİS'teki araştırma alanları:\n${all.join("\n")}`, sources: indexSource };
@@ -80,7 +62,7 @@ export function areaAnswer(question: string): AreaAnswer | undefined {
         return items.length > 0 ? [{ s, items }] : [];
     });
     const raw = topic?.name ?? words.join(" ");
-    const what = raw.charAt(0).toLocaleUpperCase("tr") + raw.slice(1); // "biyoinformatik" → "Biyoinformatik"
+    const what = raw.charAt(0).toLocaleUpperCase("tr") + raw.slice(1);
     if (hits.length === 0) {
         if (!topic) return undefined;
         return {
@@ -92,7 +74,6 @@ export function areaAnswer(question: string): AreaAnswer | undefined {
     const lines = hits.map(({ s, items }) => `- ${s.name}: ${items.join(", ")}`);
     return {
         answer: `${what} alanında çalışan hocalar (AVESİS araştırma alanlarına göre, ${hits.length} kişi):\n${lines.join("\n")}`,
-        // Kaynak olarak her hocanın AVESİS profili
         sources: hits.map(({ s }) => ({ source: s.link, title: `${s.name} - AVESİS profili` })),
     };
 }

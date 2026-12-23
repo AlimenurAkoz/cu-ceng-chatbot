@@ -26,7 +26,7 @@ body {
     var(--bg) url('/background-image.png') center / cover no-repeat fixed;
 }
 
-/* İnce, koyu temaya uygun kaydırma çubukları */
+// İnce, koyu temaya uygun kaydırma çubukları
 * {
   scrollbar-width: thin;
   scrollbar-color: rgba(143, 176, 255, 0.25) transparent;

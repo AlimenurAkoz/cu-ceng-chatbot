@@ -13,7 +13,6 @@ try {
     console.log(`\n${question}\n`);
     console.log(`${result.answer}\n`);
 
-    // Teşhis için kaynaklar "bulunamadı" durumunda da yazdırılır
     console.log(result.notFound ? "Kaynaklar (cevapta kullanılmadı):" : "Kaynaklar:");
     result.sources.forEach((s, i) => {
         const page = s.page ? `, s. ${s.page}` : "";

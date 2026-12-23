@@ -2,10 +2,8 @@ import { load } from "cheerio";
 import type { CrawledDoc } from "./fetchSite.js";
 import { USER_AGENT } from "./sources.js";
 
-/** Üniversitenin akademik takvim sayfası (robots.txt yok; içerik sunucuda HTML olarak geliyor) */
 export const CALENDAR_URL = "https://www.cumhuriyet.edu.tr/akademik-takvim";
 
-/** Sayfadaki birimlerden (39 birim) bizi ilgilendirenler ve belge başlığına eklenecek açıklama */
 const UNITS: [unit: string, note: string][] = [
     ["Mühendislik Fakültesi", "Bilgisayar Mühendisliği bölümü bu fakültededir"],
     [
@@ -14,7 +12,6 @@ const UNITS: [unit: string, note: string][] = [
     ],
 ];
 
-/** Tarihin anlamı açık olmayan satırlar için açıklama */
 const LABEL_NOTES: Record<string, string> = {
     "Derslere Başlama": "Derslerin başlangıcı ve bitişi (ders dönemi)",
 };
@@ -23,14 +20,12 @@ const MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz"
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 const slug = (s: string) => s.toLocaleLowerCase("tr").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
 
-/** "07/09/2026 00:00:00" → "7 Eylül 2026" */
 function trDate(raw: string): string {
     const m = /(\d{2})\/(\d{2})\/(\d{4})/.exec(raw);
     if (!m) return clean(raw);
     return `${Number(m[1])} ${MONTHS[Number(m[2]) - 1] ?? m[2]} ${m[3]}`;
 }
 
-/** "07/09/2026 00:00:00 - 11/09/2026 23:59:59" → "7 Eylül 2026 - 11 Eylül 2026" (tek günse tek tarih) */
 function trRange(raw: string): string {
     const [from = "", to = ""] = raw.split(/\s+-\s+/);
     const a = trDate(from);
@@ -38,7 +33,6 @@ function trRange(raw: string): string {
     return !b || a === b ? a : `${a} - ${b}`;
 }
 
-/** Sayfa HTML'inden ilgili birimlerin dönem bazlı takvim belgelerini üretir */
 export function parseCalendar(html: string): CrawledDoc[] {
     const $ = load(html);
     const year = clean($("body").text()).match(/\d{4}\s*-\s*\d{4} Öğretim Yılı/)?.[0]?.replace(/\s*-\s*/, "-");

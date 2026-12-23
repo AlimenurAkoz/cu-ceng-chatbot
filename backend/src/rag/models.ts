@@ -2,7 +2,7 @@ import { ChatOllama, OllamaEmbeddings } from "@langchain/ollama";
 import { config } from "../config.js";
 
 const KEEP_ALIVE = "30m";
-//Cevap uzunluğu üst sınırı (token). Küçük model uzun ve tekrarlı yazmasın; 14 kişilik liste rahat sığar.
+// Cevap uzunluğu üst sınırı (token)
 const MAX_ANSWER_TOKENS = 400;
 
 export const chatModel = new ChatOllama({

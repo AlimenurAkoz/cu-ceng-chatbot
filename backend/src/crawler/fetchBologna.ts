@@ -11,10 +11,10 @@ interface Course {
     kind: "course";
     code: string;
     name: string;
-    hours: string;   // T+U+L
-    type: string;    // Zorunlu / Seçmeli
+    hours: string;
+    type: string;
     ects: string;
-    target: string | undefined; // postback hedefi (detay butonu)
+    target: string | undefined;
 }
 
 interface Group {
@@ -22,7 +22,7 @@ interface Group {
     code: string;
     name: string;
     ects: string;
-    pick: string;    // gruptan seçilecek ders sayısı
+    pick: string;
     courses: Course[];
 }
 
@@ -32,17 +32,16 @@ interface Semester {
     totalEcts: string;
 }
 
-/** "Konuya göre ders" sorularını kodla süzmek için ders kataloğu (data/crawled/dersler.json) */
 export interface CourseInfo {
     code: string;
     name: string;
     semester: number;
-    type: string;                // Zorunlu / Seçmeli
+    type: string;
     ects: string;
-    group: string | undefined;   // dersin bulunduğu seçmeli grup
-    url: string;                 // Bologna ders sayfası (bulunamazsa yarıyıl planı)
-    aim: string;                 // Dersin amacı
-    content: string;             // Dersin içeriği
+    group: string | undefined;
+    url: string;
+    aim: string;
+    content: string;
 }
 
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
@@ -54,7 +53,7 @@ async function getHtml(url: string): Promise<string> {
     return res.text();
 }
 
-// ---------- Ders planı ----------
+// Ders planı
 
 function parseCourseList($: CheerioAPI): { curriculum: string; semesters: Semester[] } {
     const curriculum = textOf($, "#cmbYillar option[selected]");
@@ -142,7 +141,7 @@ function semesterDoc(curriculum: string, s: Semester): CrawledDoc {
     };
 }
 
-// ---------- Ders detayları ----------
+// Ders detayları
 
 function formFields($: CheerioAPI): URLSearchParams {
     const form = new URLSearchParams();
@@ -155,7 +154,7 @@ function formFields($: CheerioAPI): URLSearchParams {
     return form;
 }
 
-/** Detay butonuna basılmış gibi formu gönderir, yönlendirme adresinden ders kimliğini alır. */
+// Detay butonuna basılmış gibi formu gönderir, ders kimliğini yönlendirme adresinden alır
 async function resolveCourseId(fields: URLSearchParams, target: string, cookie: string): Promise<string> {
     const body = new URLSearchParams(fields);
     body.set("__EVENTTARGET", target);
@@ -189,15 +188,12 @@ const DETAIL_FIELDS: [key: string, label: string][] = [
     ["DERS_NOTU", "Bilgi paketindeki ders notları (güncel olmayabilir)"],
 ];
 const CONTENT_FIELDS = ["AMAC", "ICERIK", "KAYNAKLAR", "DERS_NOTU"];
-/** Gömülü Google Haritası'ndan metne sızan satırlar */
 const MAP_JUNK = /^(Harita verileri.*|Kullanım Şartları|Harita|Uydu)$/;
 
-/** Alanın metnini satır satır döndürür (<br> ile ayrılmış değerler ayrı satır olur). */
 function fieldLines($: CheerioAPI, selector: string): string[] {
     return $(selector).first().text().split("\n").map(clean).filter(Boolean);
 }
 
-/** Bilgi paketi boşsa undefined döner (ders sadece ders planında kalır). */
 function courseDoc($: CheerioAPI, course: Course, semesterNo: number, id: string): CrawledDoc | undefined {
     $("br").replaceWith("\n");
     const cells = $("#grdDers tr").eq(1).find("td").map((_, td) => clean($(td).text())).get();
@@ -256,7 +252,7 @@ function courseDoc($: CheerioAPI, course: Course, semesterNo: number, id: string
     };
 }
 
-// ---------- Genel sayfalar ----------
+// Genel sayfalar
 
 function nodeToText($: CheerioAPI, selector: string): string {
     const el = $(selector).first();
@@ -285,18 +281,17 @@ async function generalDoc(page: GeneralPage): Promise<CrawledDoc> {
     return { source: `bologna:sayfa-${page.id}`, title, url, text: `# ${title}\n\n${body}`, files: [] };
 }
 
-// ---------- Ana akış ----------
+// Ana akış
 
 const RETRY_DELAY_MS = 3000;
 
-/** Hata mesajına, varsa alttaki nedeni de ekler ("terminated" gibi kısa mesajları anlaşılır yapar) */
 function errorText(err: unknown): string {
     if (!(err instanceof Error)) return String(err);
     const cause = err.cause instanceof Error ? ` (${err.cause.message})` : "";
     return `${err.message}${cause}`;
 }
 
-/** Geçici ağ hatalarında 3 sn bekleyip bir kez daha dener */
+// Geçici ağ hatasında 3 sn bekleyip bir kez daha dener
 async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
     try {
         return await fn();
@@ -339,7 +334,7 @@ export async function crawlBologna(): Promise<{
         );
 
         for (const { course, group, semesterNo } of courses) {
-            // Bilgi paketi boş ya da okunamayan dersler de katalogda yer alır (ders planındaki bilgileriyle)
+            // Bilgi paketi boş ya da okunamayan dersler de katalogda yer alır
             const entry: CourseInfo = {
                 code: course.code,
                 name: course.name,

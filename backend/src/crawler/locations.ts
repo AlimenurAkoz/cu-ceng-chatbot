@@ -2,22 +2,17 @@ import { fold } from "../rag/topics.js";
 import type { CrawledDoc, StaffInfo } from "./fetchSite.js";
 import { SITE_BASE } from "./sources.js";
 
-/**
- * Bölümün derslik, laboratuvar ve ofis konumları.
- * Fakülte Lab. (B binası, oda 204) fakültenin "Bilgisayar Laboratuvarlarımız" sayfasından alındı; sayfadaki
- * bilgiler resim içinde olduğu için elle yazıldı. Diğer konumlar bölümden alınan bilgidir (resmî sayfada yok).
- */
+// Fakülte Lab. fakülte sayfasından elle yazıldı (bilgi resimde); diğer konumlar bölümden alındı
 export const LAB_PAGE_URL = "https://muhendislik.cumhuriyet.edu.tr/5332-bilgisayar-laboratuvarlarimiz";
 const LOCATION_URL = `${new URL("/bolum/iletisim", SITE_BASE).href}#konum`;
 
 interface Place {
-    match: RegExp;          // katlanmış (küçük harf, şapkasız, noktasız) yazıma uygulanır
+    match: RegExp;
     name: (m: RegExpMatchArray) => string;
     floor: number;
 }
 
-// Sıra önemli: "Bilgisayar Lab." numaralı derslikten önce denenir.
-// Ders programı PDF'indeki yazım hataları da yakalanır ("Netrwork", "Netwrok", "Bilgisyar 3", "Bilgisayar. Lab.").
+// Sıra önemli: "Bilgisayar Lab." numaralı derslikten önce denenir; PDF'teki yazım hataları da yakalanır
 const PLACES: Place[] = [
     { match: /net\w*/, name: () => "Network Sistemleri Lab.", floor: 1 },
     { match: /gomulu/, name: () => "Gömülü Sistemler Lab.", floor: 1 },
@@ -28,7 +23,6 @@ const PLACES: Place[] = [
 
 const where = (floor: number) => `B blok, ${floor}. kat`;
 
-/** "Bilgisyar 3" → "Bilgisayar 3 dersliği (B blok, 3. kat)"; tanınmayan derslik olduğu gibi kalır */
 function describePart(part: string): string {
     const key = fold(part).replace(/\./g, " ").replace(/\s+/g, " ").trim();
     for (const p of PLACES) {
@@ -38,7 +32,6 @@ function describePart(part: string): string {
     return part;
 }
 
-/** Ders programındaki derslik adını düzeltir ve konumunu ekler. "A - B" iki yerde birlikte yapılan ders demektir. */
 export function describeRoom(raw: string): string {
     const parts = raw.trim().split(/\s+[-–]\s+/).filter(Boolean);
     if (parts.length === 0) return raw.trim();
@@ -46,13 +39,11 @@ export function describeRoom(raw: string): string {
     return described.length > 1 ? `${described.join(" ve ")}; ders iki mekânda birlikte yapılır` : (described[0] ?? raw.trim());
 }
 
-/** "BM215" → "BM215 (B blok, 2. kat)": BM'den sonraki ilk rakam kat numarasıdır */
 export function describeOffice(office: string): string {
     const m = office.match(/BM\s*-?\s*(\d)\d{2}/i);
     return m ? `${office} (${where(Number(m[1]))})` : office;
 }
 
-/** Konum belgeleri: resmî lab sayfasından Fakülte Lab. ve bölümden alınan konum bilgileri ayrı tutulur */
 export function locationDocs(staff: StaffInfo[]): CrawledDoc[] {
     const labTitle = "Mühendislik Fakültesi B Binası Bilgisayar Laboratuvarı (Lab-1, ders programındaki Fakülte Lab.)";
     const lab: CrawledDoc = {

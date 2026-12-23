@@ -23,7 +23,6 @@ interface FormItem {
     sort_order: number;
 }
 
-/** Akademik Personel sayfasındaki kişi kaydı */
 interface Person {
     name?: string;
     link?: string;
@@ -34,18 +33,15 @@ interface Person {
     research?: string;
 }
 
-/** Ön Şartlı Dersler sayfasındaki ders kaydı */
 interface PrereqCourse {
     kodu?: string;
     adi?: string;
     yy?: string;
 }
 
-/** Akademik Personel sayfasından doldurulur: soyad (aksansız, küçük harf) → güncel unvanlı ad ve sıralı tam liste */
-/** Hoca kartı için bölüm sitesindeki personel bilgisi */
 export interface StaffInfo {
     name: string;
-    link: string | undefined;   // AVESİS profili
+    link: string | undefined;
     mail: string | undefined;
     tel: string | undefined;
     office: string | undefined;
@@ -134,9 +130,8 @@ function collectFiles(raw: string): string[] {
     return [...raw.matchAll(FILE_LINK)].map((m) => new URL(m[0], SITE_BASE).href);
 }
 
-// ---------- Özel biçimlendirilen sayfalar ----------
+// Özel biçimlendirilen sayfalar
 
-/** "Takçı", "TAKCI" → "takci": unvanları farklı yazılmış aynı kişiyi eşleştirmek için */
 const fold = (s: string) =>
     s.toLocaleLowerCase("tr")
         .replace(/ç/g, "c").replace(/ğ/g, "g").replace(/ı/g, "i")
@@ -144,14 +139,12 @@ const fold = (s: string) =>
         .trim();
 const surname = (name: string) => fold(name.split(/\s+/).at(-1) ?? "");
 
-/** "VERİ YAPILARI" → "Veri Yapıları" */
 const titleCase = (s: string) =>
     s.toLocaleLowerCase("tr")
         .split(" ")
         .map((w) => (w === "ve" ? w : w.charAt(0).toLocaleUpperCase("tr") + w.slice(1)))
         .join(" ");
 
-/** Akademik Personel: alanları etiketli yazar ve güncel unvanları people'a kaydeder */
 function formatPeople(sections: Section[], people: People): string[] {
     const parts: string[] = [];
     for (const section of sections) {
@@ -184,7 +177,6 @@ function formatPeople(sections: Section[], people: People): string[] {
     return parts;
 }
 
-/** Danışmanlar: sitedeki eski unvanların yerine Akademik Personel'deki güncel ad yazılır */
 function formatAdvisors(sections: Section[], people: People): string[] {
     const lines = sections.flatMap((s) => {
         const listed = s.title_tr?.trim();
@@ -196,7 +188,6 @@ function formatAdvisors(sections: Section[], people: People): string[] {
     return [`## Lisans öğrencilerinin danışman öğretim üyeleri\n${lines.join("\n")}`];
 }
 
-/** Ön şartlı dersler: JSON satırlarını okunur cümlelere çevirir */
 function formatPrereqs(sections: Section[]): string[] {
     const course = (c: PrereqCourse | undefined) =>
         c?.adi ? `${c.kodu ?? ""} ${titleCase(c.adi)}${c.yy ? ` (${c.yy}. yarıyıl)` : ""}`.trim() : "";
@@ -212,13 +203,8 @@ function formatPrereqs(sections: Section[]): string[] {
     ];
 }
 
-/** Unvan sırası (listede bu sırayla yazılır) */
 const RANKS: [prefix: string][] = [["Prof. Dr."], ["Doç. Dr."], ["Dr. Öğr. Üyesi"], ["Öğr. Gör."], ["Arş. Gör."]];
 
-/**
- * "Bölümde hangi hocalar var?" için ayrı, kısa bir belge: tam liste numaralı ve tek parçada durur.
- * (Küçük model gruplu ya da virgüllü listede ilk birkaç kişiyi sayıp duruyordu; numaralı listeyi eksiksiz aktarır.)
- */
 function staffListDoc(names: string[]): CrawledDoc {
     const page = PAGES.find((p) => p.slug === "kisiler-akademik");
     const title = "Bölüm Hocaları - Tüm Akademik Kadro Listesi";
@@ -226,7 +212,7 @@ function staffListDoc(names: string[]): CrawledDoc {
         const i = RANKS.findIndex(([prefix]) => n.startsWith(prefix));
         return i === -1 ? RANKS.length : i;
     };
-    const sorted = names.toSorted((a, b) => rankOf(a) - rankOf(b)); // stabil: aynı unvanda sitedeki sıra korunur
+    const sorted = names.toSorted((a, b) => rankOf(a) - rankOf(b));
     const lines = sorted.map((n, i) => `${i + 1}. ${n}`);
 
     return {
@@ -243,9 +229,8 @@ function staffListDoc(names: string[]): CrawledDoc {
     };
 }
 
-/** Anlamı yanlış okunabilen bölüm başlıklarına açıklama eklenir */
 const HEADING_NOTES: Record<string, string> = {
-    // İdari Personel sayfasında eski sekreterler bu başlık altında; model onları hâlâ görevde sanıyordu
+    // Eski sekreterler bu başlık altında; model onları hâlâ görevde sanıyordu
     "Emeği Geçenler": "Emeği Geçenler (önceki personel; artık bu görevde değil)",
 };
 
@@ -255,7 +240,7 @@ const FORMATTERS: Record<string, (sections: Section[], people: People) => string
     "lisans-onsartli": formatPrereqs,
 };
 
-// ---------- Sayfalar ----------
+// Sayfalar
 
 async function fetchPage(page: PageSource, people: People): Promise<CrawledDoc> {
     const data = await getJson(`/api/department-info/${page.slug}`);
@@ -327,7 +312,7 @@ async function fetchForms(): Promise<CrawledDoc> {
 export async function crawlSite(): Promise<{ docs: CrawledDoc[]; errors: string[]; staff: StaffInfo[] }> {
     const docs: CrawledDoc[] = [];
     const errors: string[] = [];
-    // PAGES sırasında Akademik Personel, Danışman sayfasından önce gelmeli (güncel unvanlar için)
+    // Akademik Personel, Danışman sayfasından önce gelmeli (güncel unvanlar için)
     const people: People = { bySurname: new Map(), names: [], staff: [] };
 
     for (const page of PAGES) {

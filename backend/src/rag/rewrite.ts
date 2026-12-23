@@ -16,19 +16,12 @@ Asistan: Başvurular her yıl şubat ayında yapılır.
 Son soru: Peki şartları neler?
 Bağımsız soru: Erasmus başvurusunun şartları neler?`;
 
-/** Takip sorularında geçen, konu taşımayan kelimeler (yeniden yazılan soruda olmaları gerekmez) */
 const FILLER = /^(peki|simdi|acaba|onun|bunun|sunun|onlar|bunlar|neler|nedir|nasil|hangi|hangisi|nerede|kadar|mudur|midir|olan|icin)$/;
 
-/** "Yapay Zekâ" → "yapay zeka", "Arslan'ın" → "arslan'in" */
 const fold = (s: string) =>
     s.toLocaleLowerCase("tr").normalize("NFD").replace(/\p{M}/gu, "").replace(/ı/g, "i");
 
-/**
- * Model bazen bağımsız bir soruyu geçmişin konusuna çekip anlamını değiştiriyor
- * ("Halil Arslan'ın odası nerede?" → "Halil Arslan'ın çalışma alanları neler?").
- * Asıl sorudaki anlamlı kelimelerin hepsi (ekleri değişebileceği için ilk 4 harfi) yeni soruda geçmiyorsa
- * yeniden yazma reddedilir.
- */
+// Yeniden yazılan soru asıl sorunun anlamlı kelimelerini içermiyorsa reddedilir
 export function keepsMeaning(original: string, rewritten: string): boolean {
     const target = fold(rewritten);
     return fold(original)
