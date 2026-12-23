@@ -114,6 +114,7 @@ export class Chat {
   protected readonly sidebarWidth = signal(this.savedLayout.width);
   protected readonly sidebarOpen = computed(() => (this.isMobile() ? this.mobileOpen() : this.desktopOpen()));
   protected readonly resizing = signal(false);
+  protected readonly copiedId = signal<number | undefined>(undefined);
 
   constructor() {
     const media = window.matchMedia(MOBILE_QUERY);
@@ -188,13 +189,44 @@ export class Chat {
     this.send();
   }
 
+  protected host(url: string): string {
+    return new URL(url).hostname.replace(/^www\./, '');
+  }
+
+  protected async copy(message: ChatMessage): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(message.text);
+      this.copiedId.set(message.id);
+      setTimeout(() => {
+        if (this.copiedId() === message.id) this.copiedId.set(undefined);
+      }, 1500);
+    } catch {
+      // Pano izni yoksa sessizce geçilir
+    }
+  }
+
+  // Hata mesajı silinir, aynı soru (önceki geçmişle) yeniden gönderilir; soru mesajı tekrar eklenmez
+  protected retry(message: ChatMessage): void {
+    const conversationId = this.store.activeId();
+    if (!conversationId || !message.retryOf || this.waiting()) return;
+    const list = this.messages();
+    const index = list.findIndex((m) => m.id === message.id);
+    const history = this.toHistory(list.slice(0, Math.max(0, index - 1)));
+    this.store.removeMessage(conversationId, message.id);
+    this.request(conversationId, message.retryOf, history);
+  }
+
   protected send(): void {
     if (!this.canSend()) return;
 
     const question = this.draft().trim();
-    const history = this.buildHistory();
+    const history = this.toHistory(this.messages());
     const conversationId = this.store.addMessage(this.store.activeId(), { role: 'user', text: question });
     this.draft.set('');
+    this.request(conversationId, question, history);
+  }
+
+  private request(conversationId: string, question: string, history: HistoryTurn[]): void {
     this.pendingId.set(conversationId);
     this.waiting.set(true);
 
@@ -210,14 +242,19 @@ export class Chat {
       },
       error: (err: unknown) => {
         console.error('Chat isteği başarısız:', err);
-        this.store.addMessage(conversationId, { role: 'assistant', text: toUserMessage(err), isError: true });
+        this.store.addMessage(conversationId, {
+          role: 'assistant',
+          text: toUserMessage(err),
+          isError: true,
+          retryOf: question,
+        });
         this.waiting.set(false);
       },
     });
   }
 
-  private buildHistory(): HistoryTurn[] {
-    return this.messages()
+  private toHistory(list: ChatMessage[]): HistoryTurn[] {
+    return list
       .filter((m) => !m.isError)
       .slice(-MAX_HISTORY_TURNS)
       .map((m) => ({ role: m.role, content: m.text.slice(0, MAX_HISTORY_CONTENT) }));

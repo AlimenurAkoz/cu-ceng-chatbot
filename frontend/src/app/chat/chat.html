@@ -75,17 +75,56 @@
         }
 
         @if (message.sources?.length) {
-        <ul class="message__sources">
-          @for (s of message.sources ?? []; track $index) {
-          <li>
+        <div class="sources">
+          <span class="sources__label">Kaynaklar</span>
+          <div class="sources__list">
+            @for (s of message.sources ?? []; track $index) {
             @if (s.source.startsWith('http')) {
-            <a [href]="s.source" target="_blank" rel="noopener">{{ s.n ? '[' + s.n + '] ' : '' }}{{ s.title || sourceLabel(s.source) }}</a>
+            <a class="source" [href]="s.source" target="_blank" rel="noopener" [title]="s.title || s.source">
+              @if (s.n) {
+              <span class="source__n">{{ s.n }}</span>
+              }
+              <span class="source__body">
+                <span class="source__title">{{ s.title || sourceLabel(s.source) }}</span>
+                <span class="source__host">{{ host(s.source) }}</span>
+              </span>
+            </a>
             } @else {
-            {{ s.n ? '[' + s.n + '] ' : '' }}{{ s.source }}{{ s.page ? ', s. ' + s.page : '' }}
+            <span class="source" [title]="s.source">
+              @if (s.n) {
+              <span class="source__n">{{ s.n }}</span>
+              }
+              <span class="source__body">
+                <span class="source__title">{{ s.source }}{{ s.page ? ', s. ' + s.page : '' }}</span>
+              </span>
+            </span>
             }
-          </li>
+            }
+          </div>
+        </div>
+        }
+
+        @if (message.role === 'assistant') {
+        <div class="message__actions">
+          @if (message.isError) {
+          @if (message.retryOf) {
+          <button type="button" class="action" [disabled]="busy()" (click)="retry(message)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" /></svg>
+            Tekrar dene
+          </button>
           }
-        </ul>
+          } @else {
+          <button type="button" class="action" (click)="copy(message)">
+            @if (copiedId() === message.id) {
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+            Kopyalandı
+            } @else {
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></svg>
+            Kopyala
+            }
+          </button>
+          }
+        </div>
         }
       </div>
       }

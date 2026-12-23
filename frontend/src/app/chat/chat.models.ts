@@ -34,6 +34,7 @@ export interface ChatMessage {
   sources?: ShownSource[] | undefined;
   isError?: boolean | undefined;
   searchedQuestion?: string | undefined;
+  retryOf?: string | undefined;
 }
 
 export interface Conversation {

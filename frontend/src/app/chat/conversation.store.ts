@@ -50,6 +50,12 @@ export class ConversationStore {
     if (this.activeId() === id) this.activeId.set(undefined);
   }
 
+  removeMessage(conversationId: string, messageId: number): void {
+    this.list.update((list) =>
+      list.map((c) => (c.id === conversationId ? { ...c, messages: c.messages.filter((m) => m.id !== messageId) } : c)),
+    );
+  }
+
   clearAll(): void {
     this.list.set([]);
     this.activeId.set(undefined);
@@ -75,7 +81,7 @@ export class ConversationStore {
     this.list.update((list) =>
       list.map((c) =>
         c.id === existing.id
-          ? { ...c, updatedAt: now, messages: [...c.messages, { ...message, id: c.messages.length + 1 }] }
+          ? { ...c, updatedAt: now, messages: [...c.messages, { ...message, id: Math.max(0, ...c.messages.map((m) => m.id)) + 1 }] }
           : c,
       ),
     );
