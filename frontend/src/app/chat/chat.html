@@ -1,27 +1,69 @@
-<div class="layout">
-  <app-sidebar [busy]="busy()" />
+<div class="layout" [class.layout--resizing]="resizing()">
+  @if (isMobile() && sidebarOpen()) {
+  <div class="backdrop" (click)="mobileOpen.set(false)"></div>
+  }
+  <app-sidebar class="layout__sidebar" [class.layout__sidebar--open]="sidebarOpen()"
+    [style.width.px]="isMobile() ? null : sidebarOpen() ? sidebarWidth() : 0" [busy]="busy()" (picked)="closeOnMobile()" />
+  @if (!isMobile() && sidebarOpen()) {
+  <div class="resizer" role="separator" aria-orientation="vertical" aria-label="Kenar çubuğu genişliği"
+    title="Sürükle: genişliği değiştir · Çift tıkla: varsayılan genişlik" (pointerdown)="startResize($event)"
+    (pointermove)="onResize($event)" (pointerup)="endResize($event)" (pointercancel)="endResize($event)"
+    (dblclick)="resetWidth()"></div>
+  }
 
   <section class="chat">
     <header class="chat__header">
-      @if (logoVisible()) {
-      <img class="chat__logo" src="logo.png" alt="Bölüm logosu" (error)="logoVisible.set(false)" />
-      }
-      <div>
-        <h1>{{ store.active()?.title ?? 'Yeni sohbet' }}</h1>
-        <p>Sivas Cumhuriyet Üniversitesi · Bilgisayar Mühendisliği</p>
-      </div>
+      <button type="button" class="icon-btn" (click)="toggleSidebar()" [attr.aria-expanded]="sidebarOpen()"
+        [attr.aria-label]="sidebarOpen() ? 'Kenar çubuğunu kapat' : 'Kenar çubuğunu aç'"
+        [title]="sidebarOpen() ? 'Kenar çubuğunu kapat' : 'Kenar çubuğunu aç'">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" />
+        </svg>
+      </button>
+      <h1>{{ store.active()?.title ?? 'Yeni sohbet' }}</h1>
     </header>
 
     <main class="chat__messages" #scroller>
+      <div class="chat__inner">
       @if (messages().length === 0) {
-      <div class="message">
-        <p class="message__text">{{ welcome }}</p>
-      </div>
-      <div class="suggestions">
-        <p class="suggestions__title">Örnek sorular:</p>
-        @for (q of suggestions; track q) {
-        <button type="button" class="chip" [disabled]="busy()" (click)="askSuggestion(q)">{{ q }}</button>
-        }
+      <div class="welcome">
+        <div class="welcome__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="5" y="8" width="14" height="11" rx="3" /><path d="M12 8V5M10 4h4M9 13h.01M15 13h.01M9.5 16h5M3 12v3M21 12v3" />
+          </svg>
+        </div>
+        <h2>Bilgisayar Mühendisliği Asistanı'na hoş geldin!</h2>
+        <p>
+          Ders planı ve içerikleri, ders programı, derslik ve ofis konumları, hocaların araştırma alanları ve yayınları,
+          sınav kuralları, staj, hazırlık, burs ve yurt gibi konularda bölümün ve üniversitenin resmî belgelerine
+          dayanarak cevap verebilirim.
+        </p>
+
+        <div class="welcome__cards">
+          @for (c of categories; track c.title) {
+          <button type="button" class="card" [disabled]="busy()" (click)="askSuggestion(c.question)">
+            <span class="card__icon" aria-hidden="true">
+              @switch (c.icon) {
+              @case ('calendar') {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18M8 14h2M14 14h2M8 17h2" /></svg>
+              }
+              @case ('people') {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5a3 3 0 0 1 0 6M18 14c1.8.8 3 2.6 3 6" /></svg>
+              }
+              @case ('book') {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M9 7h6M9 11h6" /></svg>
+              }
+              @case ('campus') {
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10 12 4l9 6M5 10v9M19 10v9M9 19v-5h6v5M3 21h18" /></svg>
+              }
+              }
+            </span>
+            <span class="card__title">{{ c.title }}</span>
+            <span class="card__desc">{{ c.description }}</span>
+            <span class="card__question">“{{ c.question }}”</span>
+          </button>
+          }
+        </div>
       </div>
       }
 
@@ -51,6 +93,7 @@
       @if (loading()) {
       <div class="message message--typing">Yazıyor…</div>
       }
+      </div>
     </main>
 
     <div class="chat__input">

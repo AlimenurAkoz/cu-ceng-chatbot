@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { Conversation } from '../chat/chat.models';
 import { ConversationStore } from '../chat/conversation.store';
 
@@ -24,7 +24,10 @@ function groupLabel(ts: number, todayStart: number): string {
 export class Sidebar {
   protected readonly store = inject(ConversationStore);
   readonly busy = input(false);
+  // Sohbet seçilince ya da yeni sohbet açılınca: dar ekranda menü kapansın diye
+  readonly picked = output<void>();
   protected readonly query = signal('');
+  protected readonly logoVisible = signal(true);
 
   // Arama başlıkta ve mesajlarda yapılır; sonuçlar tarihe göre gruplanır
   protected readonly groups = computed<Group[]>(() => {
@@ -47,6 +50,16 @@ export class Sidebar {
 
   protected onSearch(event: Event): void {
     this.query.set((event.target as HTMLInputElement).value);
+  }
+
+  protected newChat(): void {
+    this.store.newConversation();
+    this.picked.emit();
+  }
+
+  protected open(id: string): void {
+    this.store.select(id);
+    this.picked.emit();
   }
 
   protected remove(event: Event, id: string): void {

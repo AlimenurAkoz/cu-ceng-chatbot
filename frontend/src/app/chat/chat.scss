@@ -1,6 +1,69 @@
 .layout {
   display: flex;
   height: 100dvh;
+
+  &--resizing {
+    cursor: col-resize;
+    user-select: none;
+  }
+}
+
+.layout__sidebar {
+  display: block;
+  flex-shrink: 0;
+  height: 100%;
+  overflow: hidden;
+  transition: width 0.2s ease;
+
+  .layout--resizing & {
+    transition: none;
+  }
+}
+
+.resizer {
+  flex-shrink: 0;
+  width: 6px;
+  margin-left: -3px;
+  margin-right: -3px;
+  z-index: 5;
+  cursor: col-resize;
+  transition: background 0.15s;
+
+  &:hover,
+  .layout--resizing & {
+    background: rgba(143, 176, 255, 0.35);
+  }
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.icon-btn {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: none;
+  color: var(--text-soft);
+  cursor: pointer;
+
+  svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  &:hover {
+    border-color: var(--border);
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 
 .chat {
@@ -13,40 +76,29 @@
 .chat__header {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px 24px;
+  gap: 10px;
+  padding: 12px 20px;
   border-bottom: 1px solid var(--border);
   background: var(--panel);
   backdrop-filter: blur(10px);
 
   h1 {
     margin: 0;
-    font-size: 1.05rem;
+    font-size: 1rem;
     font-weight: 600;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-
-  p {
-    margin: 2px 0 0;
-    font-size: 0.78rem;
-    color: var(--muted);
-  }
-}
-
-.chat__logo {
-  width: 40px;
-  height: 40px;
-  object-fit: contain;
-  background: #fff;
-  border-radius: 8px;
-  padding: 3px;
 }
 
 .chat__messages {
   flex: 1;
   overflow-y: auto;
+}
+
+.chat__inner {
+  min-height: 100%;
   width: 100%;
   max-width: 860px;
   margin: 0 auto;
@@ -111,37 +163,108 @@
   }
 }
 
-.suggestions {
+.welcome {
+  margin: auto 0;
+  padding: 16px 0;
+  text-align: center;
+
+  h2 {
+    margin: 16px 0 8px;
+    font-size: 1.6rem;
+  }
+
+  > p {
+    max-width: 640px;
+    margin: 0 auto 28px;
+    color: var(--text-soft);
+    line-height: 1.55;
+  }
+}
+
+.welcome__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 22px;
+  background: radial-gradient(circle, rgba(70, 120, 255, 0.25), transparent 70%);
+  color: var(--accent);
+  filter: drop-shadow(0 0 12px var(--glow));
+
+  svg {
+    width: 56px;
+    height: 56px;
+  }
+}
+
+.welcome__cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  text-align: left;
+}
+
+.card {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.suggestions__title {
-  width: 100%;
-  margin: 0;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-
-.chip {
-  padding: 8px 14px;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 18px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 14px;
   background: var(--surface);
-  color: var(--text-soft);
+  color: var(--text);
   font: inherit;
-  font-size: 0.88rem;
+  text-align: left;
   cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
 
   &:hover:not(:disabled) {
     border-color: var(--accent);
-    color: var(--text);
+    box-shadow: 0 0 18px var(--glow);
+    transform: translateY(-2px);
   }
 
   &:disabled {
     opacity: 0.5;
     cursor: not-allowed;
+  }
+}
+
+.card__icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(143, 176, 255, 0.12);
+  color: var(--accent);
+
+  svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+.card__title {
+  font-weight: 600;
+}
+
+.card__desc {
+  font-size: 0.82rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.card__question {
+  margin-top: 4px;
+  font-size: 0.82rem;
+  color: var(--accent);
+  font-style: italic;
+}
+
+@media (max-width: 720px) {
+  .welcome__cards {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -213,5 +336,36 @@
   p {
     margin: 4px 0 0;
     text-align: center;
+  }
+}
+
+@media (max-width: 768px) {
+  .layout__sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 30;
+    width: 280px;
+    max-width: 85vw;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+  }
+
+  .layout__sidebar--open {
+    transform: none;
+  }
+
+  .chat__inner,
+  .chat__input,
+  .chat__footer {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .message {
+    max-width: 92%;
+  }
+
+  .welcome h2 {
+    font-size: 1.3rem;
   }
 }
