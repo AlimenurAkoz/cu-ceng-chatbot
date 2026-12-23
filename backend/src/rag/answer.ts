@@ -2,15 +2,16 @@ import { pool } from "../db/pool.js";
 import { chatModel, embeddings } from "./models.js";
 import { CALENDAR_URL } from "../crawler/fetchCalendar.js";
 import { areaAnswer } from "./areas.js";
+import { courseLoadAnswer } from "./courseLoad.js";
 import { courseAnswer } from "./courses.js";
 import { publicationAnswer } from "./publications.js";
 import { scheduleContext } from "./schedule.js";
 import { CHUNKS_TABLE } from "./vectorStore.js";
 
 const TOP_K = 4;
-const FETCH_K = 12;          // her iki aramadan da bu kadar aday çekilir
-const MAX_PER_SOURCE = 2;    // aynı belgeden en fazla bu kadar parça
-const RRF_K = 60;            // Reciprocal Rank Fusion sabiti (yaygın varsayılan)
+const FETCH_K = 12;
+const MAX_PER_SOURCE = 2;
+const RRF_K = 60;
 const MAX_DISTANCE = 0.6;
 const NOT_FOUND_ANSWER = "Bu sorunun cevabı bulunamadı. Detay için bölüm sekreterliğine veya danışman hocanıza danışabilirsiniz.";
 const QUERY_INSTRUCTION = "Given a university student's question, retrieve relevant passages from official university and department documents that answer the question";
@@ -25,18 +26,17 @@ Kurallar:
 - "AGNO" veya "GANO" (Ağırlıklı Genel Not Ortalaması) = yönetmelikteki "GNO (Genel Not Ortalaması)". "ANO" (dönem/yarıyıl ortalaması) yönetmelikte ayrıca tanımlanmamıştır.
 - "Devamsızlık sınırı" = yönetmelikteki devam zorunluluğu oranları; öğrenci bu oranların altına düşerse sınırı aşmış olur.
 - Makine öğrenmesi, derin öğrenme ve yapay sinir ağları dersleri yapay zekâ alanındadır.
-7. Türkçe ve düz metin yaz; *, ** veya # kullanma (madde için "- " kullanabilirsin).`;
+7. Türkçe ve düz metin yaz; *, ** veya # kullanma (madde için "- " kullanabilirsin).
+8. Hocalar, dersler veya bölüm hakkında yorum, değerlendirme ya da karşılaştırma yapma; sadece kaynaklardaki somut bilgiyi aktar. Üniversite ve bölümle ilgisi olmayan sorularda (genel kültür, kod yazma, ödev çözme vb.) sadece "${NOT_FOUND_ANSWER}" yaz.`;
 
-/** Tarih soran kelimeler ve akademik takvimdeki olaylar: ikisi birlikte geçerse soru takvim sorusudur */
+const OPINION_SUBJECT = /hoca|ders|bölüm|öğretmen|akademisyen/;
+const OPINION_WORDS = /daha iyi|en iyi|iyi mi|kötü mü|zor mu|kolay mı|zor bir|kolay bir|nasıl bir hoca|sıkı mı|not (verir|veriyor|kırar|kırıyor) mu|tavsiye eder|önerir misin|önerirsin/;
+const OPINION_ANSWER = "Hocalar, dersler veya bölüm hakkında kişisel değerlendirme yapamıyorum; sadece resmî belgelerdeki bilgileri aktarabiliyorum. Örneğin dersin içeriğini, kimin verdiğini, AKTS'sini ya da ön şartlarını sorabilirsin. Ders seçimi için danışman hocana da danışabilirsin.";
+
 const DATE_INTENT = /ne zaman|tarih|hangi gün|kaçında|bitti mi|başl[ıa]|bit(iyor|er|ecek)|takvim/;
 const CALENDAR_EVENT = /kay[ıi]t|kayd|final|bütünleme|sınav|sonuç|muafiyet|tek ders|ek sınav|danışman onay|dönem|derslere|dersler|tatil|yarıyıl/;
-/** Hazırlık / İngilizce soruları Yabancı Diller Yüksekokulu takvimini, diğerleri Mühendislik Fakültesi takvimini kullanır */
 const LANGUAGE_SCHOOL = /hazırlık|muafiyet|ingilizce|yabancı dil/;
 
-/**
- * Takvim sorusunda ilgili takvim belgeleri doğrudan en başa konur.
- * (Aynı kelimeler yönetmelikte de geçtiği için aramada yönetmelik maddeleri takvimi geride bırakıyordu.)
- */
 async function calendarRows(question: string): Promise<Row[]> {
     const q = question.toLocaleLowerCase("tr");
     if (!DATE_INTENT.test(q) || !CALENDAR_EVENT.test(q)) return [];
@@ -50,26 +50,22 @@ async function calendarRows(question: string): Promise<Row[]> {
         .map((r) => ({ ...r, distance: 0, keyword: true, score: 1 }));
 }
 
-/** "Ders kaydı bitti mi?" gibi sorular için modele bugünün tarihi verilir (Türkiye saati) */
 const today = () =>
     new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", year: "numeric", weekday: "long", timeZone: "Europe/Istanbul" })
         .format(new Date());
 
-/** Kaynak kitap sorularına model yerine kod ekler (modele bırakınca alakasız cevaplara da yazıyordu) */
 const BOOK_QUESTION = /kitap|kaynak|ders not/i;
 const BOOK_NOTE =
     "Bu liste Bologna bilgi paketinden alınmıştır ve güncel olmayabilir; güncel kaynaklar için dersin öğretim elemanına danışın.";
 
-/** Küçük modelin tutarlı yapamadığı biçim kurallarını kodla uygular */
 function cleanAnswer(text: string): string {
     let answer = text
-        .replace(/\*\*/g, "")                                         // kalın yazı işaretleri
-        .replace(/[\u3400-\u9fff]+/g, "")                               // modelin araya kaçırdığı Çince karakterler
-        .replace(/^[ \t]*Kaynak(lar)?[ \t]*:[ \t]*(\[\d+\][, \t]*)+$/gim, "") // "Kaynaklar: [1], [2]" satırları
-        .replace(/\n\s*Kaynak(lar)?\s*:\s*(\n\s*[[(].*)*\s*$/i, "")    // sondaki "Kaynaklar:" + "[1] ..." bloğu
+        .replace(/\*\*/g, "")
+        .replace(/[\u3400-\u9fff]+/g, "")
+        .replace(/^[ \t]*Kaynak(lar)?[ \t]*:[ \t]*(\[\d+\][, \t]*)+$/gim, "")
+        .replace(/\n\s*Kaynak(lar)?\s*:\s*(\n\s*[[(].*)*\s*$/i, "")
         .trim();
-    // "Bulunamadı" cümlesi başka metinle birlikte geldiyse: geriye gerçek bir cevap kalıyorsa cümleyi çıkar,
-    // sadece "[1]" gibi kaynak numaraları kalıyorsa cevap aslında "bulunamadı"dır
+    // "Bulunamadı" cümlesi başka metinle geldiyse: gerçek cevap kalıyorsa cümleyi çıkar
     if (answer !== NOT_FOUND_ANSWER && answer.includes(NOT_FOUND_ANSWER)) {
         const rest = answer.replace(NOT_FOUND_ANSWER, "").trim();
         answer = /\p{L}{3,}/u.test(rest) ? rest : NOT_FOUND_ANSWER;
@@ -77,11 +73,6 @@ function cleanAnswer(text: string): string {
     return answer.replace(/\n{3,}/g, "\n\n");
 }
 
-/**
- * Hibrit arama: vektör (anlam) + Türkçe tam metin (kelime) aramaları RRF ile birleştirilir.
- * Kelime tarafında yaygın kelimelerin ağırlığı düşük, nadir kelimelerinki (CC, devamsızlık) yüksektir (IDF).
- * "zekâ" ile "zeka" aynı sayılsın diye şapkalı harfler sadeleştirilir.
- */
 const HYBRID_SQL = `
 WITH terms AS (
     SELECT DISTINCT lexeme FROM unnest(to_tsvector('turkish', translate($2, 'âîûÂÎÛ', 'aiuAIU')))
@@ -131,7 +122,6 @@ export interface Source {
 }
 export interface AnswerResult {
     answer: string;
-    /** Model "bulunamadı" dediyse true; arayüz bu durumda kaynak listesini göstermez */
     notFound: boolean;
     sources: Source[];
     searchMs: number;
@@ -142,11 +132,16 @@ export interface AnswerResult {
 export async function answerQuestion(question: string): Promise<AnswerResult> {
     const start = performance.now();
 
-    // "X alanında çalışan hocalar kimler?", "X dersleri hangileri?" ve "X hocanın (Y alanındaki) yayınları neler?":
-    // cevabı kod yazar, arama ve model atlanır (gün geçen ders programı soruları hariç)
+    // Hoca veya ders hakkında değerlendirme isteyen sorular modele gitmez
+    const lower = question.toLocaleLowerCase("tr");
+    if (OPINION_SUBJECT.test(lower) && OPINION_WORDS.test(lower)) {
+        return { answer: OPINION_ANSWER, notFound: true, sources: [], searchMs: 0, answerMs: 0 };
+    }
+
+    // Ders yükü, alan, ders listesi ve yayın sorularında cevabı kod yazar; arama ve model atlanır
     const direct = scheduleContext(question)
         ? undefined
-        : (areaAnswer(question) ?? courseAnswer(question) ?? publicationAnswer(question));
+        : (courseLoadAnswer(question) ?? areaAnswer(question) ?? courseAnswer(question) ?? publicationAnswer(question));
     if (direct) {
         return {
             answer: direct.answer,
@@ -162,7 +157,7 @@ export async function answerQuestion(question: string): Promise<AnswerResult> {
     );
     const { rows } = await pool.query<Row>(HYBRID_SQL, [JSON.stringify(queryVector), question, FETCH_K]);
 
-    // Gün geçen ders programı sorusunda kod tarafından süzülmüş kesin liste en başa konur
+    // Ders programı sorusunda süzülmüş kesin liste en başa konur
     const exact = scheduleContext(question);
     const exactRow: Row[] = exact
         ? [{ content: exact.content, metadata: { source: exact.source, title: exact.title }, distance: 0, keyword: true, score: 1 }]
@@ -170,13 +165,13 @@ export async function answerQuestion(question: string): Promise<AnswerResult> {
     // Takvim sorusunda takvim belgeleri de en başa
     const calendar = exact ? [] : await calendarRows(question);
 
-    // Uzun bir belge tüm sonuçları doldurmasın: kaynak başına en fazla MAX_PER_SOURCE parça
+    // Kaynak başına en fazla MAX_PER_SOURCE parça
     const perSource = new Map<string, number>();
     const searched = rows.filter((row) => {
         const key = String(row.metadata.source);
-        // Süzülmüş liste varsa ders programındaki diğer belgeler (gün ve ders belgeleri) modeli karıştırmasın
+        // Süzülmüş liste varsa diğer ders programı belgeleri modeli karıştırmasın
         if (exact && key.startsWith(exact.source.split("#")[0] ?? exact.source)) return false;
-        if (calendar.length > 0 && key.startsWith(CALENDAR_URL)) return false; // zaten en başta
+        if (calendar.length > 0 && key.startsWith(CALENDAR_URL)) return false;
         const count = perSource.get(key) ?? 0;
         if (count >= MAX_PER_SOURCE) return false;
         perSource.set(key, count + 1);
@@ -193,7 +188,7 @@ export async function answerQuestion(question: string): Promise<AnswerResult> {
         distance: row.distance,
     }));
 
-    // Ne anlamca yakın ne de kelime eşleşen bir parça varsa modele hiç sorma
+    // Ne anlamca yakın ne de kelime eşleşen parça varsa modele sorma
     const relevant = results.some((row) => row.keyword || row.distance <= MAX_DISTANCE);
     if (!relevant) {
         return { answer: NOT_FOUND_ANSWER, notFound: true, sources, searchMs, answerMs: 0 };
