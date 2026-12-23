@@ -47,6 +47,7 @@ const CATEGORIES: Category[] = [
   },
 ];
 
+const HEALTH_INTERVAL_MS = 30_000;
 const LAYOUT_KEY = 'ceng-asistan.kenar-cubugu';
 const MIN_WIDTH = 200;
 const MAX_WIDTH = 420;
@@ -115,13 +116,20 @@ export class Chat {
   protected readonly sidebarOpen = computed(() => (this.isMobile() ? this.mobileOpen() : this.desktopOpen()));
   protected readonly resizing = signal(false);
   protected readonly copiedId = signal<number | undefined>(undefined);
+  protected readonly serverStatus = signal<'checking' | 'online' | 'offline'>('checking');
 
   constructor() {
     const media = window.matchMedia(MOBILE_QUERY);
     this.isMobile.set(media.matches);
     const onMedia = (e: MediaQueryListEvent) => this.isMobile.set(e.matches);
     media.addEventListener('change', onMedia);
-    inject(DestroyRef).onDestroy(() => media.removeEventListener('change', onMedia));
+    // Sunucu durumu açılışta ve 30 saniyede bir kontrol edilir
+    this.checkHealth();
+    const timer = setInterval(() => this.checkHealth(), HEALTH_INTERVAL_MS);
+    inject(DestroyRef).onDestroy(() => {
+      media.removeEventListener('change', onMedia);
+      clearInterval(timer);
+    });
 
     effect(() => {
       try {
@@ -147,6 +155,13 @@ export class Chat {
     if ((event as KeyboardEvent).shiftKey) return;
     event.preventDefault();
     this.send();
+  }
+
+  private checkHealth(): void {
+    this.chatService.health().subscribe({
+      next: (res) => this.serverStatus.set(res.status === 'ok' ? 'online' : 'offline'),
+      error: () => this.serverStatus.set('offline'),
+    });
   }
 
   protected toggleSidebar(): void {
@@ -232,6 +247,7 @@ export class Chat {
 
     this.chatService.ask(question, history).subscribe({
       next: (res) => {
+        this.serverStatus.set('online');
         this.store.addMessage(conversationId, {
           role: 'assistant',
           text: res.answer,
@@ -242,6 +258,7 @@ export class Chat {
       },
       error: (err: unknown) => {
         console.error('Chat isteği başarısız:', err);
+        this.checkHealth();
         this.store.addMessage(conversationId, {
           role: 'assistant',
           text: toUserMessage(err),

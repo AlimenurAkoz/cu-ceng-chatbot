@@ -32,4 +32,62 @@
     <p class="sidebar__empty">{{ query() ? 'Sonuç bulunamadı.' : 'Henüz sohbet yok.' }}</p>
     }
   </nav>
+
+  <div class="sidebar__footer">
+    <button type="button" class="sidebar__link" (click)="openGuide()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5" /></svg>
+      Kullanıcı Rehberi
+    </button>
+    <button type="button" class="sidebar__link" (click)="openSettings()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
+      Ayarlar
+    </button>
+  </div>
 </aside>
+
+<dialog #guide class="dialog" aria-labelledby="guide-title">
+  <header class="dialog__head">
+    <h2 id="guide-title">Kullanıcı Rehberi</h2>
+    <button type="button" class="dialog__close" aria-label="Kapat" (click)="close(guide)">✕</button>
+  </header>
+  <div class="dialog__body">
+    <h3>Neler sorabilirim?</h3>
+    <ul>
+      <li><strong>Dersler:</strong> ders planı, ders içerikleri, AKTS, ön şartlar, konuya göre dersler ("Siber güvenlik ile ilgili dersler neler?")</li>
+      <li><strong>Ders programı:</strong> gün ve saate göre dersler, dersi veren hoca, derslik ve kat ("Salı 10:00'da hangi ders var?")</li>
+      <li><strong>Hocalar:</strong> oda ve iletişim, araştırma alanları, yayınlar ("Kemal Adem hocanın yayınları neler?")</li>
+      <li><strong>Yönetmelik:</strong> sınavlar, devamsızlık, ders yükü, not sistemi, mezuniyet</li>
+      <li><strong>Staj ve İşletmede Mesleki Eğitim</strong>, akademik takvim, hazırlık sınıfı, burs, yurt, yemekhane</li>
+    </ul>
+    <h3>Cevaplar nasıl hazırlanıyor?</h3>
+    <p>
+      Cevaplar bölüm sitesi, Bologna bilgi paketi, ders programı, yönetmelik, akademik takvim ve AVESİS gibi resmî
+      kaynaklardan derlenir. Cevaptaki <strong>[1]</strong>, <strong>[2]</strong> gibi numaralar, altındaki kaynak
+      kartlarıyla eşleşir. Bazı listeler (alana göre hocalar, konuya göre dersler, yayınlar) doğrudan verilerden
+      hazırlanır.
+    </p>
+    <h3>Sınırlar</h3>
+    <ul>
+      <li>Hocalar veya dersler hakkında kişisel değerlendirme yapmaz.</li>
+      <li>Belgelerde olmayan bir bilgiyi uydurmaz; bulamazsa söyler.</li>
+      <li>Cevaplar hata içerebilir. Kesin bilgi için bölüm sekreterliğine veya danışmanınıza başvurun.</li>
+    </ul>
+    <h3>Gizlilik</h3>
+    <p>Sohbet geçmişi sadece bu tarayıcıda saklanır; sunucuya kaydedilmez. Ayarlar'dan silebilirsiniz.</p>
+  </div>
+</dialog>
+
+<dialog #settings class="dialog" aria-labelledby="settings-title">
+  <header class="dialog__head">
+    <h2 id="settings-title">Ayarlar</h2>
+    <button type="button" class="dialog__close" aria-label="Kapat" (click)="close(settings)">✕</button>
+  </header>
+  <div class="dialog__body">
+    <h3>Sohbet geçmişi</h3>
+    <p>Bu tarayıcıda {{ store.conversations().length }} sohbet kayıtlı. Sohbetler sunucuya gönderilmez.</p>
+    <button type="button" class="danger" [class.danger--confirm]="confirmClear()" [disabled]="busy() || store.conversations().length === 0"
+      (click)="clearAll()">
+      {{ confirmClear() ? 'Emin misin? Evet, hepsini sil' : 'Tüm sohbetleri sil' }}
+    </button>
+  </div>
+</dialog>

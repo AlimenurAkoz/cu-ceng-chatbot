@@ -83,12 +83,46 @@
   backdrop-filter: blur(10px);
 
   h1 {
+    flex: 1;
+    min-width: 0;
     margin: 0;
     font-size: 1rem;
     font-weight: 600;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.75rem;
+
+  &--online {
+    color: #86efac;
+  }
+
+  &--offline {
+    border-color: rgba(248, 113, 113, 0.4);
+    color: #fca5a5;
+  }
+}
+
+.status__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+
+  .status--online & {
+    box-shadow: 0 0 8px currentColor;
   }
 }
 

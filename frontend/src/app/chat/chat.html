@@ -21,6 +21,12 @@
         </svg>
       </button>
       <h1>{{ store.active()?.title ?? 'Yeni sohbet' }}</h1>
+      <span class="status" [class.status--online]="serverStatus() === 'online'"
+        [class.status--offline]="serverStatus() === 'offline'"
+        [title]="serverStatus() === 'offline' ? 'Sunucuya ulaşılamıyor; backend çalışıyor mu?' : ''">
+        <span class="status__dot" aria-hidden="true"></span>
+        {{ serverStatus() === 'online' ? 'Çevrimiçi' : serverStatus() === 'offline' ? 'Çevrimdışı' : 'Kontrol ediliyor' }}
+      </span>
     </header>
 
     <main class="chat__messages" #scroller>

@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, ElementRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { Conversation } from '../chat/chat.models';
 import { ConversationStore } from '../chat/conversation.store';
 
@@ -28,6 +28,9 @@ export class Sidebar {
   readonly picked = output<void>();
   protected readonly query = signal('');
   protected readonly logoVisible = signal(true);
+  protected readonly confirmClear = signal(false);
+  private readonly guide = viewChild<ElementRef<HTMLDialogElement>>('guide');
+  private readonly settings = viewChild<ElementRef<HTMLDialogElement>>('settings');
 
   // Arama başlıkta ve mesajlarda yapılır; sonuçlar tarihe göre gruplanır
   protected readonly groups = computed<Group[]>(() => {
@@ -60,6 +63,30 @@ export class Sidebar {
   protected open(id: string): void {
     this.store.select(id);
     this.picked.emit();
+  }
+
+  protected openGuide(): void {
+    this.guide()?.nativeElement.showModal();
+  }
+
+  protected openSettings(): void {
+    this.confirmClear.set(false);
+    this.settings()?.nativeElement.showModal();
+  }
+
+  protected close(dialog: HTMLDialogElement): void {
+    dialog.close();
+  }
+
+  // İlk tıklama onay ister, ikincisi bütün sohbetleri siler
+  protected clearAll(): void {
+    if (!this.confirmClear()) {
+      this.confirmClear.set(true);
+      return;
+    }
+    this.store.clearAll();
+    this.confirmClear.set(false);
+    this.settings()?.nativeElement.close();
   }
 
   protected remove(event: Event, id: string): void {

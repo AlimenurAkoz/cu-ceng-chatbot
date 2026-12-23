@@ -5,16 +5,22 @@ import { environment } from '../../environments/environment';
 import { ChatResponse, HistoryTurn } from './chat.models';
 
 const REQUEST_TIMEOUT_MS = 180_000;
+const HEALTH_TIMEOUT_MS = 5_000;
 
 @Injectable({ providedIn: 'root' })
 export class ChatService {
   private readonly http = inject(HttpClient);
   private readonly chatUrl = `${environment.apiUrl}/chat`;
+  private readonly healthUrl = `${environment.apiUrl}/health`;
 
-    ask(question: string, history: HistoryTurn[]): Observable<ChatResponse> {
+  ask(question: string, history: HistoryTurn[]): Observable<ChatResponse> {
     return this.http
       .post<ChatResponse>(this.chatUrl, { question, history })
       .pipe(timeout(REQUEST_TIMEOUT_MS));
+  }
+
+  health(): Observable<{ status: string }> {
+    return this.http.get<{ status: string }>(this.healthUrl).pipe(timeout(HEALTH_TIMEOUT_MS));
   }
 }
 
