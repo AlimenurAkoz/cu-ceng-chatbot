@@ -6,6 +6,7 @@ import { CALENDAR_URL, crawlCalendar } from "../crawler/fetchCalendar.js";
 import { crawlSchedule, type ScheduleData } from "../crawler/fetchSchedule.js";
 import { crawlSite, type CrawledDoc } from "../crawler/fetchSite.js";
 import { locationDocs } from "../crawler/locations.js";
+import { crawlYdyIntro } from "../crawler/fetchYdy.js";
 import { indexDocument, removeSourcePrefix, removeSources } from "../crawler/indexer.js";
 import { SITE_BASE } from "../crawler/sources.js";
 import { staffCardDocs } from "../crawler/staffCards.js";
@@ -21,19 +22,15 @@ const LEGACY_SOURCES = [
     "internship-general.pdf",
     "internship-important.pdf",
     "lesson-plan.md",
-    "exam-regulations.pdf", // eski, madde bilgisi olmadan parçalanmış yönetmelik kaydı
+    "exam-regulations.pdf",
 ];
 
-/** Yönetmelik PDF'i elle indirilir; tarama sırasında madde madde indekslenir */
 const REGULATION_FILE = path.resolve("..", "data", "raw", "exam-regulations.pdf");
 
-/** Hoca kartları ve alan listesi AVESİS adresiyle kaydedilir; yeni taramada eskileri bu önekle silinir */
 const AVESIS_PREFIX = "https://avesis.cumhuriyet.edu.tr/";
 const STAFF_PAGE = new URL("/kisiler/akademik", SITE_BASE).href;
 
-/** Ders programı PDF bağlantısının bulunduğu bölüm sayfası */
 const SCHEDULE_PAGE = "ceng:lisans-ders-programi";
-/** Ders programı belgelerinin kaynak adresi bu önekle başlar; yeni dönemde eskileri silmek için */
 const SCHEDULE_PREFIX = new URL("/api/files/download/", SITE_BASE).href;
 const BOLOGNA_COURSE = "bologna:ders-";
 
@@ -50,7 +47,6 @@ try {
     const errors = [...site.errors, ...bologna.errors];
 
     console.log("Ders programı PDF'i okunuyor...");
-    // Bologna'daki düzgün ders adları ("VERİ YAPILARI" yerine "Veri Yapıları")
     const names = new Map(
         bologna.docs
             .filter((d) => d.source.startsWith(BOLOGNA_COURSE))
@@ -92,42 +88,45 @@ try {
         errors.push(`Akademik takvim: ${message(err)}`);
     }
 
+    console.log("Yabancı Diller Yüksekokulu tanıtım sayfası okunuyor...");
+    let ydy: CrawledDoc[] = [];
+    try {
+        ydy = [await crawlYdyIntro()];
+    } catch (err) {
+        errors.push(`Yabancı Diller Yüksekokulu: ${message(err)}`);
+    }
+
     console.log(`AVESİS profilleri ve yayın listeleri taranıyor (${site.staff.filter((p) => p.link).length} hoca)...`);
     const avesis = await crawlAvesis(
         site.staff.flatMap((p) => (p.link ? [{ name: p.name, link: p.link }] : [])),
     );
     errors.push(...avesis.errors);
-    // Hoca kartı: iletişim + oda (bölüm sitesi) + araştırma alanları (AVESİS) + bu dönemki dersler (ders programı)
     const cards = site.staff.length > 0 ? staffCardDocs(site.staff, avesis.infos, scheduleData, STAFF_PAGE) : [];
     if (avesis.infos.length > 0) cards.push(areaIndexDoc(avesis.infos));
-    // Bina/kat bilgileri: Fakülte Lab. (fakülte sayfası) ve bölümden alınan derslik, laboratuvar, ofis konumları
     const locations = locationDocs(site.staff);
 
-    const docs = [...site.docs, ...bologna.docs, ...schedule, ...regulation, ...calendar, ...cards, ...locations];
+    const docs = [...site.docs, ...bologna.docs, ...schedule, ...regulation, ...calendar, ...cards, ...locations, ...ydy];
 
     await mkdir(OUT_DIR, { recursive: true });
     for (const doc of docs) {
         await writeFile(path.join(OUT_DIR, `${doc.source.replace(":", "_")}.md`), doc.text, "utf8");
     }
-    // Gün/saat sorularını kodla süzmek için yapılandırılmış ders programı (sunucu bu dosyayı okur)
+    // Kodun okuduğu JSON dosyaları (ders programı, alanlar, yayınlar, ders kataloğu)
     if (scheduleData) {
         await writeFile(SCHEDULE_FILE, JSON.stringify(scheduleData, null, 2), "utf8");
         console.log(`Ders programı verisi yazıldı: ${scheduleData.sessions.length} ders saati`);
     }
-    // "X alanında çalışan hocalar" sorularını kodla süzmek için hocaların alanları (sunucu bu dosyayı okur)
     if (avesis.infos.length > 0) {
         const areas: StaffAreas[] = avesis.infos.map((i) => ({ name: i.name, link: i.link, areas: Object.fromEntries(i.areas) }));
         await writeFile(AREAS_FILE, JSON.stringify(areas, null, 2), "utf8");
         console.log(`Hoca alanları verisi yazıldı: ${areas.length} hoca`);
     }
-    // "X hocanın yayınları" sorularını kodla cevaplamak için yayın listeleri (sunucu bu dosyayı okur)
     if (avesis.infos.some((i) => i.publications.length > 0)) {
         const pubs: StaffPublications[] = avesis.infos.map((i) => ({ name: i.name, link: i.link, publications: i.publications }));
         await writeFile(PUBLICATIONS_FILE, JSON.stringify(pubs, null, 2), "utf8");
         const total = pubs.reduce((n, p) => n + p.publications.length, 0);
         console.log(`Hoca yayınları verisi yazıldı: ${pubs.length} hoca, ${total} yayın`);
     }
-    // "X dersleri hangileri?" sorularını kodla süzmek için ders kataloğu (sunucu bu dosyayı okur)
     if (bologna.catalog.length > 0) {
         await writeFile(COURSES_FILE, JSON.stringify(bologna.catalog, null, 2), "utf8");
         const withContent = bologna.catalog.filter((c) => c.aim || c.content).length;
@@ -148,17 +147,15 @@ try {
     } else {
         const removed = await removeSources(LEGACY_SOURCES);
         console.log(`Eski kaynaklardan silinen parça: ${removed}`);
-        // Sadece yeni program başarıyla okunduysa eski dönemin kayıtlarını sil
+        // Sadece yeni veri okunduysa eski kayıtları sil
         if (schedule.length > 0) {
             const old = await removeSourcePrefix(SCHEDULE_PREFIX);
             console.log(`Eski ders programından silinen parça: ${old}`);
         }
-        // Ayrılan hocaların kartları kalmasın: AVESİS okunduysa eski kartları sil
         if (avesis.infos.length > 0) {
             const old = await removeSourcePrefix(AVESIS_PREFIX);
             console.log(`Eski hoca kartlarından silinen parça: ${old}`);
         }
-        // Yeni öğretim yılında dönem adları değişir: takvim okunduysa eskilerini sil
         if (calendar.length > 0) {
             const old = await removeSourcePrefix(CALENDAR_URL);
             console.log(`Eski akademik takvimden silinen parça: ${old}`);
