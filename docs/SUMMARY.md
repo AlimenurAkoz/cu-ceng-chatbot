@@ -16,7 +16,5 @@
 
 ## Değerlendirme
 
-***
-
-* [Testler ve Değerlendirme](testler-ve-degerlendirme.md)
-* [Sonuç](sonuc.md)
+* [Testler ve Değerlendirme](degerlendirme/testler-ve-degerlendirme.md)
+* [Sonuç](degerlendirme/sonuc.md)

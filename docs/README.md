@@ -29,8 +29,8 @@ Her şey kendi bilgisayarınızda çalışır. Bulut tabanlı bir dil modeli kul
 
 #### Değerlendirme
 
-10. [Testler ve Değerlendirme](testler-ve-degerlendirme.md): Test soruları ve beklenen sonuçlar
-11. [Sonuç](sonuc.md): Sistemin özeti, sınırlamalar ve gelecek çalışmalar
+10. [Testler ve Değerlendirme](degerlendirme/testler-ve-degerlendirme.md): Test soruları ve beklenen sonuçlar
+11. [Sonuç](degerlendirme/sonuc.md): Sistemin özeti, sınırlamalar ve gelecek çalışmalar
 
 ### RAG nedir, neden kullanıldı?
 
